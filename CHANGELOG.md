@@ -1,3 +1,9 @@
+## [7.6.3](https://github.com/todoist/todoist-cli/compare/v7.6.2...v7.6.3) (2026-11-30)
+
+### Bug Fixes
+
+* **deps:** update dependency marked to v18.3.0 ([#713](https://github.com/todoist/todoist-cli/issues/713)) ([212c65a](https://github.com/todoist/todoist-cli/commit/212c65a5d04804b93d03f07ae1197b8e26709f98))
+
 ## [7.6.2](https://github.com/todoist/todoist-cli/compare/v7.6.1...v7.6.2) (2026-11-30)
 
 ### Bug Fixes
