@@ -58,7 +58,6 @@ const KNOWN_SAFE_API_METHODS = new Set([
     'getWorkspaceInsights',
     // Templates (export is read-only)
     'exportProjectAsCsv',
-    'exportTemplateAsUrl',
     'getTemplates',
     'getTemplate',
     'getTemplateContent',

@@ -9,7 +9,6 @@ import { importIntoProject } from '../project/import.js'
 import { createTemplateFromCsv } from './create-from-csv.js'
 import { createFromTemplate } from './create.js'
 import { deleteTemplate, type DeleteTemplateOptions } from './delete.js'
-import { exportTemplateUrl, type ExportUrlOptions } from './export-url.js'
 import { warnDeprecated } from './helpers.js'
 import { listTemplates, TEMPLATE_SOURCE_CHOICES, type ListTemplatesOptions } from './list.js'
 import { updateTemplate, type UpdateTemplateOptions } from './update.js'
@@ -124,27 +123,6 @@ Examples:
                 return
             }
             return exportProject(ref, options)
-        })
-
-    const exportUrlCmd = template
-        .command('export-url [project]')
-        .description('Export a project as a template URL')
-        .option('--project <ref>', 'Project reference (name or id:xxx)')
-        .option('--relative-dates', 'Use relative dates in the export')
-        .option('--json', 'Output as JSON')
-        .action((projectArg: string | undefined, options: ExportUrlOptions) => {
-            if (projectArg && options.project) {
-                throw new CliError(
-                    'CONFLICTING_OPTIONS',
-                    'Cannot specify project both as argument and --project flag',
-                )
-            }
-            const ref = projectArg || options.project
-            if (!ref) {
-                failWithUsage(exportUrlCmd)
-                return
-            }
-            return exportTemplateUrl(ref, options)
         })
 
     template
