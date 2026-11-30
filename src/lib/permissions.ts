@@ -34,6 +34,7 @@ const KNOWN_SAFE_API_METHODS = new Set([
     'getSections',
     'getSection',
     'searchSections',
+    'getArchivedSections',
     // Comments
     'getComments',
     'getComment',

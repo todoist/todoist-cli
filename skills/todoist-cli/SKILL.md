@@ -115,7 +115,7 @@ Tasks, projects, labels, and filters can be referenced by:
 - `id:xxx` - Explicit ID
 - Todoist URL - Paste directly from the web app (e.g., `https://app.todoist.com/app/task/buy-milk-8Jx4mVr72kPn3QwB` or `https://app.todoist.com/app/project/work-2pN7vKx49mRq6YhT`)
 
-Some commands require `id:` or URL refs (name lookup unavailable): `task uncomplete`, `section archive/unarchive/update/delete/browse`, `comment update/delete/browse`, `notification view/accept/reject`.
+Some commands require `id:` or URL refs (name lookup unavailable): `task uncomplete`, `section update/delete/browse`, `comment update/delete/browse`, `notification view/accept/reject`. `section archive/unarchive` take a name only with `--project`, and `unarchive` then matches among that project's archived sections.
 
 Reminder commands that take an ID (`reminder get/update/delete`, `reminder location get/update/delete`) only accept `id:xxx` or raw IDs — URLs are not supported for reminders.
 
@@ -291,7 +291,10 @@ td section reorder "Review" --project "Roadmap" --after "In Progress"
 td section reorder --section "Review" --project "Roadmap" --position 0 --dry-run
 td section reorder "Review" --project "Roadmap" --position 2 --json
 td section archive id:123
+td section archive "Done" --project "Roadmap"             # by name, among the project's sections
+td section archived "Roadmap"                             # list a project's archived sections
 td section unarchive id:123
+td section unarchive "Q3 planning" --project "Roadmap"   # by name, among its archived sections
 td section delete id:123 --yes
 td section browse id:123
 ```

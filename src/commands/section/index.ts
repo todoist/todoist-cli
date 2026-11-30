@@ -1,9 +1,11 @@
 import { Command } from 'commander'
+import { CURSOR_DESCRIPTION } from '../../lib/constants.js'
 import { CliError } from '../../lib/errors.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
 import type { PaginatedViewOptions } from '../../lib/options.js'
 import { parseOrderArg } from '../../lib/order.js'
 import { archiveSection } from './archive.js'
+import { listArchivedSections } from './archived.js'
 import { browseSection } from './browse.js'
 import { createSection } from './create.js'
 import { deleteSection } from './delete.js'
@@ -130,28 +132,73 @@ Examples:
             return reorderSection(sectionRef, options)
         })
 
+    const archivedCmd = section
+        .command('archived [project]')
+        .description('List the archived sections of a project')
+        .option('--project <ref>', 'Project name or id:xxx')
+        .option('--limit <n>', 'Limit number of results (default: 300)')
+        .option('--cursor <cursor>', CURSOR_DESCRIPTION)
+        .option('--all', 'Fetch all results (no limit)')
+        .option('--json', 'Output as JSON')
+        .option('--ndjson', 'Output as newline-delimited JSON')
+        .option('--ids-only', 'Output only IDs, one per line')
+        .option('--full', 'Include all fields in JSON output')
+        .option('--show-urls', 'Show web app URLs for each section')
+        .addHelpText(
+            'after',
+            `
+Examples:
+  td section archived "Roadmap"
+  td section archived --project "Roadmap" --json
+  td section unarchive "Q3 planning" --project "Roadmap"`,
+        )
+        .action(
+            (
+                projectArg: string | undefined,
+                options: PaginatedViewOptions & { project?: string },
+            ) => {
+                if (projectArg && options.project) {
+                    throw new CliError(
+                        'CONFLICTING_OPTIONS',
+                        'Cannot specify project both as argument and --project flag',
+                    )
+                }
+                const project = projectArg || options.project
+                if (!project) {
+                    failWithUsage(archivedCmd)
+                    return
+                }
+                return listArchivedSections(project, options)
+            },
+        )
+
     const archiveCmd = section
-        .command('archive [id]')
-        .description('Archive a section')
+        .command('archive [ref]')
+        .description('Archive a section by id:xxx, or by name with --project')
+        .option('--project <ref>', 'Find the section by name in this project (name or id:xxx)')
         .option('--dry-run', 'Preview what would happen without executing')
-        .action((id, options) => {
-            if (!id) {
+        .action((ref, options) => {
+            if (!ref) {
                 failWithUsage(archiveCmd)
                 return
             }
-            return archiveSection(id, options)
+            return archiveSection(ref, options)
         })
 
     const unarchiveCmd = section
-        .command('unarchive [id]')
-        .description('Unarchive a section')
+        .command('unarchive [ref]')
+        .description('Unarchive a section by id:xxx, or by name with --project')
+        .option(
+            '--project <ref>',
+            "Find the section by name among this project's archived sections (name or id:xxx)",
+        )
         .option('--dry-run', 'Preview what would happen without executing')
-        .action((id, options) => {
-            if (!id) {
+        .action((ref, options) => {
+            if (!ref) {
                 failWithUsage(unarchiveCmd)
                 return
             }
-            return unarchiveSection(id, options)
+            return unarchiveSection(ref, options)
         })
 
     const browseCmd = section

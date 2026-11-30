@@ -54,6 +54,7 @@ const API_SPINNER_MESSAGES: Record<string, { text: string; color?: 'blue' | 'gre
         removeSharedLabel: { text: 'Removing shared label...', color: 'yellow' },
         getSections: { text: 'Loading sections...', color: 'blue' },
         searchSections: { text: 'Searching sections...', color: 'blue' },
+        getArchivedSections: { text: 'Loading archived sections...', color: 'blue' },
         getComments: { text: 'Loading comments...', color: 'blue' },
         addTask: { text: 'Creating task...', color: 'green' },
         updateTask: { text: 'Updating task...', color: 'yellow' },

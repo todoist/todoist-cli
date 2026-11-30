@@ -71,6 +71,9 @@ export function createMockApi(overrides: Partial<TodoistApi> = {}): MockApi {
         archiveSection: vi.fn(),
         unarchiveSection: vi.fn(),
         searchSections: vi.fn().mockResolvedValue({ results: [], nextCursor: null }),
+        getArchivedSections: vi
+            .fn()
+            .mockResolvedValue({ results: [], nextCursor: null, total: 0, completedInfo: [] }),
         // Labels
         getLabels: vi.fn().mockResolvedValue({ results: [], nextCursor: null }),
         getLabel: vi.fn(),
