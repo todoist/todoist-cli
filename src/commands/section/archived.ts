@@ -1,6 +1,6 @@
 import { outputIds, resolveOutputMode } from '@todoist/cli-core'
 import chalk from 'chalk'
-import { getApi } from '../../lib/api/core.js'
+import { getAccountTimezone, getApi } from '../../lib/api/core.js'
 import { formatDateInTimezone } from '../../lib/dates.js'
 import type { PaginatedViewOptions } from '../../lib/options.js'
 import {
@@ -67,9 +67,10 @@ export async function listArchivedSections(
         return
     }
 
+    const timezone = await getAccountTimezone()
     for (const section of sections) {
         const archived = section.archivedAt
-            ? `  ${chalk.dim(`archived ${formatDateInTimezone(section.archivedAt)}`)}`
+            ? `  ${chalk.dim(`archived ${formatDateInTimezone(section.archivedAt, timezone)}`)}`
             : ''
         console.log(`${section.name} ${chalk.dim(`(id:${section.id})`)}${archived}`)
         if (options.showUrls) {
