@@ -26,7 +26,7 @@ import { openInBrowser } from '../../lib/browser.js'
 import { renderMarkdown } from '../../lib/markdown.js'
 import { setupApiMock } from '../../test-support/api-mock.js'
 import { fixtures } from '../../test-support/fixtures.js'
-import { createMockApi, type MockApi } from '../../test-support/mock-api.js'
+import { createMockApi, type MockApi, mockUnjoinedProject } from '../../test-support/mock-api.js'
 import { createProjectProgram as createProgram } from '../../test-support/project-program.js'
 
 const mockOpenInBrowser = vi.mocked(openInBrowser)
@@ -344,6 +344,25 @@ describe('project view', () => {
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Color:'))
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Favorite:'))
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('URL:'))
+        expect(consoleSpy).not.toHaveBeenCalledWith(expect.stringContaining('Icon:'))
+    })
+
+    it('shows the project icon when one is set', async () => {
+        const program = createProgram()
+
+        mockApi.getProject.mockResolvedValue({
+            id: 'proj-1',
+            name: 'Ideas',
+            color: 'blue',
+            icon: 'lightbulb',
+            isFavorite: false,
+            url: 'https://todoist.com/app/project/proj-1',
+        })
+        mockApi.getTasks.mockResolvedValue({ results: [], nextCursor: null })
+
+        await program.parseAsync(['node', 'td', 'project', 'view', 'id:proj-1'])
+
+        expect(consoleSpy).toHaveBeenCalledWith('Icon:     lightbulb')
     })
 
     it('prints the raw description with --raw, bypassing the renderer', async () => {
@@ -577,6 +596,67 @@ describe('project view', () => {
 
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Shared:'))
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Yes'))
+    })
+})
+
+describe('project commands on a workspace project the user has not joined', () => {
+    let mockApi: MockApi
+    let consoleSpy: ReturnType<typeof vi.spyOn>
+
+    beforeEach(() => {
+        vi.clearAllMocks()
+        mockApi = setupApiMock()
+        consoleSpy = captureConsole()
+        mockUnjoinedProject(mockApi, fixtures.projects.unjoined)
+    })
+
+    it('project view shows it with its tasks', async () => {
+        mockApi.getTasks.mockResolvedValue({
+            results: [{ ...fixtures.tasks.basic, content: 'Ship it', projectId: 'unjoined1' }],
+            nextCursor: null,
+        })
+
+        await createProgram().parseAsync(['node', 'td', 'project', 'view', 'id:unjoined1'])
+
+        expect(mockApi.getTasks).toHaveBeenCalledWith({ projectId: 'unjoined1' })
+        const output = consoleSpy.mock.calls.map((call: unknown[]) => String(call[0])).join('\n')
+        expect(output).toContain('Other Team Backlog')
+        expect(output).toContain('Ship it')
+    })
+
+    it.each([
+        ['progress', () => expect(mockApi.getProjectProgress).toHaveBeenCalledWith('unjoined1')],
+        ['health', () => expect(mockApi.getProjectHealth).toHaveBeenCalledWith('unjoined1')],
+        [
+            'activity-stats',
+            () => expect(mockApi.getProjectActivityStats).toHaveBeenCalledWith('unjoined1', {}),
+        ],
+        [
+            'collaborators',
+            () =>
+                expect(mockApi.getWorkspaceUsers).toHaveBeenCalledWith(
+                    expect.objectContaining({ workspaceId: 'ws-1' }),
+                ),
+        ],
+        [
+            'browse',
+            () =>
+                expect(mockOpenInBrowser).toHaveBeenCalledWith(
+                    'https://app.todoist.com/app/project/unjoined1',
+                ),
+        ],
+    ])('project %s reads it', async (subcommand, expectRead) => {
+        await createProgram().parseAsync(['node', 'td', 'project', subcommand, 'id:unjoined1'])
+
+        expectRead()
+    })
+
+    it('project archive still needs the user to join first', async () => {
+        await expect(
+            createProgram().parseAsync(['node', 'td', 'project', 'archive', 'id:unjoined1']),
+        ).rejects.toThrow('HTTP 404: Not Found')
+        expect(mockApi.getFullProject).not.toHaveBeenCalled()
+        expect(mockApi.archiveProject).not.toHaveBeenCalled()
     })
 })
 
@@ -1050,6 +1130,27 @@ describe('project create', () => {
                 color: 'blue',
                 isFavorite: true,
             }),
+        )
+    })
+
+    it('creates project with --icon', async () => {
+        const program = createProgram()
+
+        mockApi.addProject.mockResolvedValue({ id: 'proj-new', name: 'Home', icon: 'house' })
+
+        await program.parseAsync([
+            'node',
+            'td',
+            'project',
+            'create',
+            '--name',
+            'Home',
+            '--icon',
+            'house',
+        ])
+
+        expect(mockApi.addProject).toHaveBeenCalledWith(
+            expect.objectContaining({ name: 'Home', icon: 'house' }),
         )
     })
 
@@ -2010,7 +2111,13 @@ describe('project view --detailed', () => {
             nextCursor: null,
         })
         mockApi.getFullProject.mockResolvedValue({
-            project: { id: 'proj-1', name: 'My Project', color: 'blue', isFavorite: false },
+            project: {
+                id: 'proj-1',
+                name: 'My Project',
+                color: 'blue',
+                icon: 'lightbulb',
+                isFavorite: false,
+            },
             commentsCount: 5,
             tasks: [{ id: 'task-1', content: 'Test task', projectId: 'proj-1' }],
             sections: [{ id: 'sec-1', name: 'Backlog', projectId: 'proj-1', order: 1 }],
@@ -2027,6 +2134,7 @@ describe('project view --detailed', () => {
         expect(allOutput).toContain('Backlog')
         expect(allOutput).toContain('John')
         expect(allOutput).toContain('Comments: 5')
+        expect(allOutput).toContain('Icon:     lightbulb')
         expect(allOutput).toContain('A note')
     })
 

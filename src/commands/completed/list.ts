@@ -1,7 +1,8 @@
 import { outputIds, resolveOutputMode } from '@todoist/cli-core'
 import chalk from 'chalk'
-import { getApi, type Project, type Task } from '../../lib/api/core.js'
+import { getAccountTimezone, getApi, type Project, type Task } from '../../lib/api/core.js'
 import { CollaboratorCache, formatAssignee } from '../../lib/collaborators.js'
+import { addDays, formatDateInTimezone, parseDateOption } from '../../lib/dates.js'
 import { CliError } from '../../lib/errors.js'
 import type { PaginatedViewOptions } from '../../lib/options.js'
 import {
@@ -12,7 +13,7 @@ import {
     formatTaskRow,
 } from '../../lib/output.js'
 import { LIMITS, paginate } from '../../lib/pagination.js'
-import { resolveProjectId } from '../../lib/refs.js'
+import { resolveProjectRef } from '../../lib/refs.js'
 
 interface CompletedListOptions extends PaginatedViewOptions {
     since?: string
@@ -22,42 +23,7 @@ interface CompletedListOptions extends PaginatedViewOptions {
 }
 
 const MAX_COMPLETION_DATE_RANGE_DAYS = 93
-const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 const DAY_IN_MS = 24 * 60 * 60 * 1000
-
-function getLocalDate(daysOffset = 0): string {
-    const date = new Date()
-    date.setDate(date.getDate() + daysOffset)
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-
-function parseDateOption(value: string, option: '--since' | '--until'): number {
-    const match = DATE_PATTERN.exec(value)
-    if (!match) {
-        throw new CliError('INVALID_DATE', `Invalid ${option} date: "${value}"`, [
-            `Use YYYY-MM-DD format, for example: ${option} 2026-08-07`,
-        ])
-    }
-
-    const [, yearString, monthString, dayString] = match
-    const year = Number(yearString)
-    const month = Number(monthString)
-    const day = Number(dayString)
-    const timestamp = Date.UTC(year, month - 1, day)
-    const parsed = new Date(timestamp)
-
-    if (
-        parsed.getUTCFullYear() !== year ||
-        parsed.getUTCMonth() !== month - 1 ||
-        parsed.getUTCDate() !== day
-    ) {
-        throw new CliError('INVALID_DATE', `Invalid ${option} date: "${value}"`, [
-            `Use a valid calendar date in YYYY-MM-DD format`,
-        ])
-    }
-
-    return timestamp
-}
 
 function validateCompletionDateRange(since: string, until: string): void {
     const sinceTimestamp = parseDateOption(since, '--since')
@@ -105,8 +71,13 @@ export async function listCompleted(options: CompletedListOptions): Promise<void
           ? parseInt(options.limit, 10)
           : LIMITS.tasks
 
-    const since = isSearch ? undefined : (options.since ?? getLocalDate(0))
-    const until = isSearch ? undefined : (options.until ?? getLocalDate(1))
+    // The API reads the range in the account's time zone, so default it to the account's today.
+    const today =
+        isSearch || (options.since && options.until)
+            ? undefined
+            : formatDateInTimezone(new Date(), await getAccountTimezone())
+    const since = isSearch ? undefined : (options.since ?? today)
+    const until = isSearch ? undefined : (options.until ?? (today && addDays(today, 1)))
 
     if (!isSearch) {
         validateCompletionDateRange(since!, until!)
@@ -114,10 +85,11 @@ export async function listCompleted(options: CompletedListOptions): Promise<void
 
     const api = await getApi()
 
-    let projectId: string | undefined
-    if (!isSearch && options.project) {
-        projectId = await resolveProjectId(api, options.project)
-    }
+    const project =
+        !isSearch && options.project
+            ? await resolveProjectRef(api, options.project, { includeUnjoined: true })
+            : undefined
+    const projectId = project?.id
 
     const { results: tasks, nextCursor } = await paginate(
         async (cursor, limit) => {
@@ -176,6 +148,8 @@ export async function listCompleted(options: CompletedListOptions): Promise<void
 
     const { results: allProjects } = await api.getProjects()
     const projects = new Map<string, Project>(allProjects.map((p) => [p.id, p]))
+    // A workspace project the user hasn't joined isn't in their project list.
+    if (project) projects.set(project.id, project)
 
     const collaboratorCache = new CollaboratorCache()
     await collaboratorCache.preload(api, tasks, projects)

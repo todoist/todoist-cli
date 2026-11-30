@@ -2,7 +2,7 @@ import chalk from 'chalk'
 import { getReminderById } from '../../lib/api/reminders.js'
 import { formatJson } from '../../lib/output.js'
 import { lenientIdRef } from '../../lib/refs.js'
-import { type TimeReminder, formatReminderTime, formatUrgentBadge } from './helpers.js'
+import { type TimeReminder, describeReminderTime, formatUrgentBadge } from './helpers.js'
 
 interface GetOptions {
     json?: boolean
@@ -20,7 +20,7 @@ export async function getReminderCmd(reminderId: string, options: GetOptions): P
 
     const idStr = chalk.dim(reminder.id)
     const type = chalk.cyan('[time]')
-    const time = formatReminderTime(reminder)
+    const time = await describeReminderTime(reminder)
     const urgent = formatUrgentBadge(reminder.isUrgent)
     console.log(`${idStr}  ${type}${urgent} ${time}`)
     console.log(chalk.dim(`Task: ${reminder.itemId}`))

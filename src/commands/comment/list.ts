@@ -1,6 +1,7 @@
 import { outputIds, resolveOutputMode } from '@todoist/cli-core'
 import chalk from 'chalk'
-import { getApi } from '../../lib/api/core.js'
+import { getAccountTimezone, getApi } from '../../lib/api/core.js'
+import { formatDateInTimezone } from '../../lib/dates.js'
 import { renderMarkdown } from '../../lib/markdown.js'
 import type { PaginatedViewOptions } from '../../lib/options.js'
 import {
@@ -22,7 +23,7 @@ export async function listComments(ref: string, options: ListOptions): Promise<v
 
     let queryArgs: { taskId: string } | { projectId: string }
     if (options.project) {
-        const project = await resolveProjectRef(api, ref)
+        const project = await resolveProjectRef(api, ref, { includeUnjoined: true })
         queryArgs = { projectId: project.id }
     } else {
         const task = await resolveTaskRef(api, ref)
@@ -80,10 +81,12 @@ export async function listComments(ref: string, options: ListOptions): Promise<v
     }
 
     const maxLines = options.lines ? parseInt(options.lines, 10) : 3
+    // Date each comment by the day on the account's time zone, not the UTC day.
+    const timezone = await getAccountTimezone()
 
     for (const comment of comments) {
         const id = chalk.dim(comment.id)
-        const date = chalk.green(comment.postedAt.toISOString().split('T')[0])
+        const date = chalk.green(formatDateInTimezone(comment.postedAt, timezone))
         const hasAttachment = comment.fileAttachment !== null
         console.log(`${id}  ${date}${hasAttachment ? `  ${chalk.blue('[file]')}` : ''}`)
         const content = options.raw ? comment.content : await renderMarkdown(comment.content)

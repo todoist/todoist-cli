@@ -7,13 +7,15 @@ import {
 } from '@todoist/sdk'
 import chalk from 'chalk'
 import { Command, Option } from 'commander'
-import { getApi, getCurrentUserId, type Project } from '../lib/api/core.js'
+import { getAccountTimezone, getApi, getCurrentUserId, type Project } from '../lib/api/core.js'
 import { withCaseInsensitiveChoices } from '../lib/completion.js'
 import { CURSOR_DESCRIPTION } from '../lib/constants.js'
+import { addDays, parseDateOption, startOfDayInTimezone } from '../lib/dates.js'
+import { CliError } from '../lib/errors.js'
 import type { Pagination } from '../lib/options.js'
 import { formatPaginatedJson, formatPaginatedNdjson } from '../lib/output.js'
 import { paginate } from '../lib/pagination.js'
-import { extractId, isIdRef, resolveProjectId } from '../lib/refs.js'
+import { extractId, isIdRef, resolveProjectRef } from '../lib/refs.js'
 import { truncateForDisplay } from '../lib/text.js'
 
 interface ActivityOptions extends Pagination {
@@ -125,12 +127,55 @@ function formatActivityRow(
     return `${line1}\n${line2}`
 }
 
+// The API refuses a range longer than this.
+const MAX_RANGE_DAYS = 365
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** An instant as the API takes it, in UTC to the second: `2025-01-01T06:00:00Z`. */
+function toApiInstant(instant: Date): string {
+    return instant.toISOString().replace(/\.\d{3}Z$/, 'Z')
+}
+
+/** Checks `--since` and `--until` are dates, in order, before any request is made. */
+function checkDateFlags(since: string | undefined, until: string | undefined): void {
+    if (since) parseDateOption(since, '--since')
+    if (until) parseDateOption(until, '--until')
+    if (since && until && until < since) {
+        throw new CliError('INVALID_DATE_RANGE', '--until must not be before --since', [
+            `Received --since ${since} --until ${until}`,
+        ])
+    }
+}
+
+/**
+ * The instants `--since` and `--until` cover: whole days in the account's `timezone`, from the
+ * start of the `--since` day to the end of the `--until` day. The API reads a bare date as UTC
+ * midnight and leaves out `date_to` itself, so the days are sent as instants.
+ */
+function dateRangeIn(
+    since: string | undefined,
+    until: string | undefined,
+    timezone: string | undefined,
+): { dateFrom?: string; dateTo?: string } {
+    const from = since ? startOfDayInTimezone(since, timezone) : undefined
+    const to = until ? startOfDayInTimezone(addDays(until, 1), timezone) : undefined
+    if (from && to && until && to.getTime() - from.getTime() > MAX_RANGE_DAYS * DAY_MS) {
+        throw new CliError('INVALID_DATE_RANGE', 'Activity date ranges cannot exceed 365 days', [
+            `Split the range, for example --since ${addDays(until, -363)} --until ${until} for the most recent part.`,
+        ])
+    }
+    return {
+        dateFrom: from && toApiInstant(from),
+        dateTo: to && toApiInstant(to),
+    }
+}
+
 export function registerActivityCommand(program: Command): void {
     program
         .command('activity')
         .description('View activity logs')
-        .option('--since <date>', 'Start date (YYYY-MM-DD)')
-        .option('--until <date>', 'End date (YYYY-MM-DD)')
+        .option('--since <date>', 'First day to include (YYYY-MM-DD, in your Todoist time zone)')
+        .option('--until <date>', 'Last day to include (YYYY-MM-DD, in your Todoist time zone)')
         .addOption(
             withCaseInsensitiveChoices(
                 new Option('--type <type>', 'Filter by object type (task, comment, project)'),
@@ -153,12 +198,18 @@ export function registerActivityCommand(program: Command): void {
         .action(async (options: ActivityOptions) => {
             const outputMode = resolveOutputMode(options)
 
+            checkDateFlags(options.since, options.until)
+            // Days are the account's, so look its time zone up alongside the other lookups.
+            // It never rejects: a failed lookup falls back to the machine's zone.
+            const timezone =
+                options.since || options.until ? getAccountTimezone() : Promise.resolve(undefined)
+
             const api = await getApi()
 
-            let projectId: string | undefined
-            if (options.project) {
-                projectId = await resolveProjectId(api, options.project)
-            }
+            const project = options.project
+                ? await resolveProjectRef(api, options.project, { includeUnjoined: true })
+                : undefined
+            const projectId = project?.id
 
             let initiatorId: string | undefined
             if (options.by) {
@@ -171,6 +222,8 @@ export function registerActivityCommand(program: Command): void {
                 }
             }
 
+            const { dateFrom, dateTo } = dateRangeIn(options.since, options.until, await timezone)
+
             const targetLimit = options.limit ? parseInt(options.limit, 10) : ACTIVITY_LIMIT
 
             const { results: events, nextCursor } = await paginate(
@@ -180,8 +233,8 @@ export function registerActivityCommand(program: Command): void {
                             ? (`${options.type ?? ''}:${options.event ?? ''}` as ActivityObjectEventType)
                             : undefined
                     const resp = await api.getActivityLogs({
-                        dateFrom: options.since ? new Date(options.since) : undefined,
-                        dateTo: options.until ? new Date(options.until) : undefined,
+                        dateFrom,
+                        dateTo,
                         objectEventTypes,
                         parentProjectId: projectId,
                         initiatorId,
@@ -221,6 +274,8 @@ export function registerActivityCommand(program: Command): void {
 
             const { results: allProjects } = await api.getProjects()
             const projects = new Map<string, Project>(allProjects.map((p) => [p.id, p]))
+            // A workspace project the user hasn't joined isn't in their project list.
+            if (project) projects.set(project.id, project)
 
             const workspaceIds = new Set<string>()
             for (const event of events) {

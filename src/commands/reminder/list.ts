@@ -17,6 +17,7 @@ import {
     formatLocationReminderRow,
     formatReminderTime,
     formatUrgentBadge,
+    reminderTimezone,
 } from './helpers.js'
 
 interface ListOptions extends PaginatedViewOptions {
@@ -130,11 +131,13 @@ export async function listReminders(
     }
 
     const showTask = !taskId
+    const timeReminders = reminders as TimeReminder[]
+    const timeZone = await reminderTimezone(timeReminders)
 
-    for (const reminder of reminders as TimeReminder[]) {
+    for (const reminder of timeReminders) {
         const id = chalk.dim(reminder.id)
         const type = chalk.cyan('[time]')
-        const time = formatReminderTime(reminder)
+        const time = formatReminderTime(reminder, timeZone)
         const urgent = formatUrgentBadge(reminder.isUrgent)
         const task = showTask ? chalk.dim(` (task:${reminder.itemId})`) : ''
         console.log(`${id}  ${type}${urgent} ${time}${task}`)

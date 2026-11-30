@@ -97,7 +97,7 @@ export async function viewProject(
     options: ViewOptions & { detailed?: boolean; includeChildren?: boolean } = {},
 ): Promise<void> {
     const api = await getApi()
-    const project = await resolveProjectRef(api, ref)
+    const project = await resolveProjectRef(api, ref, { includeUnjoined: true })
 
     let allPersonal: PersonalProject[] | undefined
     // Started rather than awaited: paginating the project tree is independent of
@@ -190,6 +190,7 @@ export async function viewProject(
         }
 
         console.log(`Color:    ${displayProject.color}`)
+        if (displayProject.icon) console.log(`Icon:     ${displayProject.icon}`)
         console.log(`Favorite: ${displayProject.isFavorite ? 'Yes' : 'No'}`)
         console.log(`Comments: ${fullData.commentsCount}`)
         console.log(`URL:      ${projectUrl(displayProject.id)}`)
@@ -290,6 +291,7 @@ export async function viewProject(
     }
 
     console.log(`Color:    ${project.color}`)
+    if (project.icon) console.log(`Icon:     ${project.icon}`)
     console.log(`Favorite: ${project.isFavorite ? 'Yes' : 'No'}`)
     console.log(`URL:      ${projectUrl(project.id)}`)
     printChildren(children, project.id)

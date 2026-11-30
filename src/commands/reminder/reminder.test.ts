@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../lib/api/core.js', () => ({
     getApi: vi.fn(),
+    getAccountTimezone: vi.fn(async () => 'America/Chicago'),
 }))
 
 vi.mock('../../lib/api/reminders.js', () => ({
@@ -17,6 +18,7 @@ vi.mock('../../lib/api/reminders.js', () => ({
     deleteLocationReminder: vi.fn(),
 }))
 
+import { getAccountTimezone } from '../../lib/api/core.js'
 import {
     addLocationReminder,
     addReminder,
@@ -28,6 +30,7 @@ import {
     updateLocationReminder,
     updateReminder,
 } from '../../lib/api/reminders.js'
+import { resetGlobalArgs } from '../../lib/global-args.js'
 import { registerReminderCommand } from './index.js'
 
 import { setupApiMock } from '../../test-support/api-mock.js'
@@ -333,6 +336,73 @@ describe('reminder list', () => {
 
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('10m before due'))
         expect(consoleSpy).not.toHaveBeenCalledWith(expect.stringContaining('task:'))
+    })
+
+    describe('a reminder time fixed in UTC', () => {
+        // The API keeps an absolute reminder sent with a `Z` time as that UTC instant, and adds
+        // the account's time zone: 12:00 UTC on 15 June is 7:00 AM in Chicago.
+        const fixedReminder = {
+            id: 'rem-1',
+            notifyUid: 'user-1',
+            itemId: 'task-1',
+            type: 'absolute',
+            due: {
+                date: '2027-06-15T12:00:00Z',
+                timezone: 'America/Chicago',
+                isRecurring: false,
+                string: '2027-06-15 07:00',
+            },
+            isDeleted: false,
+        }
+
+        async function listOne(reminder: object) {
+            const consoleSpy = captureConsole()
+            mockApi.getReminders.mockResolvedValue({ results: [reminder], nextCursor: null })
+            mockApi.getLocationReminders.mockResolvedValue({ results: [], nextCursor: null })
+            await createProgram().parseAsync(['node', 'td', 'reminder', 'list'])
+            return consoleSpy
+        }
+
+        it("is shown on the account's clock, not the reminder's own time zone", async () => {
+            // The account has moved to Madrid since: 12:00 UTC on 15 June is 2:00 PM there.
+            vi.mocked(getAccountTimezone).mockResolvedValueOnce('Europe/Madrid')
+
+            const consoleSpy = await listOne(fixedReminder)
+
+            expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('at 2027-06-15 14:00'))
+        })
+
+        it("is shown on the account's clock when the reminder names no time zone", async () => {
+            // 12:00 UTC on 15 June is 2:00 PM in Madrid.
+            vi.mocked(getAccountTimezone).mockResolvedValueOnce('Europe/Madrid')
+
+            const consoleSpy = await listOne({
+                ...fixedReminder,
+                due: { date: '2027-06-15T12:00:00Z', isRecurring: false },
+            })
+
+            expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('at 2027-06-15 14:00'))
+        })
+
+        it('is shown on the day it falls on locally', async () => {
+            // 02:00 UTC on 16 June is 9:00 PM on the 15th in Chicago.
+            const consoleSpy = await listOne({
+                ...fixedReminder,
+                due: { ...fixedReminder.due, date: '2027-06-16T02:00:00Z' },
+            })
+
+            expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('at 2027-06-15 21:00'))
+        })
+
+        it("does not look the account's time zone up for a floating time", async () => {
+            const consoleSpy = await listOne({
+                ...fixedReminder,
+                due: { date: '2027-06-15T09:00:00', isRecurring: false },
+            })
+
+            expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('at 2027-06-15 09:00'))
+            expect(getAccountTimezone).not.toHaveBeenCalled()
+        })
     })
 })
 
@@ -797,6 +867,26 @@ describe('reminder delete', () => {
         expect(consoleSpy).toHaveBeenCalledWith('Use --yes to confirm.')
     })
 
+    it('names a reminder fixed in UTC by its local time', async () => {
+        const program = createProgram()
+        const consoleSpy = captureConsole()
+
+        // 12:00 UTC on 15 June is 7:00 AM in Chicago, the account's time zone.
+        mockFetchReminders.mockResolvedValue([
+            {
+                id: 'rem-1',
+                itemId: 'task-1',
+                type: 'absolute',
+                due: { date: '2027-06-15T12:00:00Z', timezone: 'America/Chicago' },
+                isDeleted: false,
+            },
+        ])
+
+        await program.parseAsync(['node', 'td', 'reminder', 'delete', 'id:rem-1'])
+
+        expect(consoleSpy).toHaveBeenCalledWith('Would delete reminder: at 2027-06-15 07:00')
+    })
+
     it('deletes reminder with --yes', async () => {
         const program = createProgram()
         const consoleSpy = captureConsole()
@@ -816,6 +906,41 @@ describe('reminder delete', () => {
 
         expect(mockDeleteReminder).toHaveBeenCalledWith('rem-123')
         expect(consoleSpy).toHaveBeenCalledWith('Deleted reminder: 1h before due (id:rem-123)')
+    })
+
+    it("does not look the account's time zone up for a quiet delete it does not describe", async () => {
+        const originalArgv = process.argv
+        process.argv = ['node', 'td', '--quiet', 'reminder', 'delete', 'id:rem-1', '--yes']
+        resetGlobalArgs()
+        try {
+            const consoleSpy = captureConsole()
+            mockFetchReminders.mockResolvedValue([
+                {
+                    id: 'rem-1',
+                    itemId: 'task-1',
+                    type: 'absolute',
+                    due: { date: '2027-06-15T12:00:00Z' },
+                    isDeleted: false,
+                },
+            ])
+            mockDeleteReminder.mockResolvedValue(undefined)
+
+            await createProgram().parseAsync([
+                'node',
+                'td',
+                'reminder',
+                'delete',
+                'id:rem-1',
+                '--yes',
+            ])
+
+            expect(mockDeleteReminder).toHaveBeenCalledWith('rem-1')
+            expect(getAccountTimezone).not.toHaveBeenCalled()
+            expect(consoleSpy).not.toHaveBeenCalled()
+        } finally {
+            process.argv = originalArgv
+            resetGlobalArgs()
+        }
     })
 
     it('rejects plain text references', async () => {
@@ -930,6 +1055,26 @@ describe('reminder get', () => {
 
         expect(mockGetReminderById).toHaveBeenCalledWith('rem-1')
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('30m before due'))
+    })
+
+    it("shows a reminder fixed in UTC on the account's clock", async () => {
+        const program = createProgram()
+        const consoleSpy = captureConsole()
+
+        // 12:00 UTC on 15 June is 7:00 AM in Chicago, the account's time zone.
+        mockGetReminderById.mockResolvedValue({
+            id: 'rem-1',
+            notifyUid: 'user-1',
+            itemId: 'task-1',
+            type: 'absolute',
+            due: { date: '2027-06-15T12:00:00Z', isRecurring: false, string: '' },
+            isDeleted: false,
+            // biome-ignore lint/suspicious/noExplicitAny: mock
+        } as any)
+
+        await program.parseAsync(['node', 'td', 'reminder', 'get', 'id:rem-1'])
+
+        expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('at 2027-06-15 07:00'))
     })
 
     it('outputs JSON with --json', async () => {

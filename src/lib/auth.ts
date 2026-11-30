@@ -1,4 +1,4 @@
-import { createSecureStore, SecureStoreUnavailableError } from '@todoist/cli-core/auth'
+import { SecureStoreUnavailableError } from '@todoist/cli-core/auth'
 export type { TokenStorageLocation, TokenStorageResult } from '@todoist/cli-core/auth'
 export {
     AUTH_FLAG_ORDER,
@@ -13,14 +13,9 @@ export {
     type UpdateChannel,
 } from './config.js'
 
-import {
-    accountForUser,
-    getRequestedOrEnvUserRef,
-    SERVICE_NAME,
-    TOKEN_ENV_VAR,
-} from './auth-store.js'
+import { createTodoistTokenStore, getRequestedOrEnvUserRef, TOKEN_ENV_VAR } from './auth-store.js'
 import { type AuthFlag, type AuthMode, readConfig, type StoredUser } from './config.js'
-import { CliError } from './errors.js'
+import { BaseCliError, CliError } from './errors.js'
 import {
     findUserByRef,
     getEffectiveDefaultUser,
@@ -48,7 +43,18 @@ export interface ResolvedUser {
     authScope?: string
     authFlags?: AuthFlag[]
     source: AuthMetadata['source']
+    /**
+     * The stored credential has a refresh token, so a request the API refuses
+     * with a 401 can be retried with a rotated access token.
+     */
+    canRefresh: boolean
 }
+
+/**
+ * Refresh an expiring access token when it has less than this left, so a
+ * command doesn't start a request with a token that expires before it lands.
+ */
+export const REFRESH_SKEW_MS = 60_000
 
 export class NoTokenError extends CliError {
     constructor() {
@@ -75,7 +81,14 @@ export class NoTokenError extends CliError {
 export async function resolveActiveUser(opts: { ref?: string } = {}): Promise<ResolvedUser> {
     const envToken = process.env[TOKEN_ENV_VAR]
     if (envToken) {
-        return { id: 'env', email: '', token: envToken, authMode: 'unknown', source: 'env' }
+        return {
+            id: 'env',
+            email: '',
+            token: envToken,
+            authMode: 'unknown',
+            source: 'env',
+            canRefresh: false,
+        }
     }
 
     const config = await readConfig()
@@ -103,6 +116,7 @@ export async function resolveActiveUser(opts: { ref?: string } = {}): Promise<Re
         authScope: target.auth_scope,
         authFlags: target.auth_flags,
         source,
+        canRefresh: hasRefreshToken(target),
     }
 }
 
@@ -113,7 +127,7 @@ export async function getApiToken(): Promise<string> {
 
 /**
  * Like `resolveActiveUser` but bundles the rendering metadata `td doctor` /
- * `td config view` want. Lets `SecureStoreUnavailableError` propagate so the
+ * `td config view` want. Lets keyring read errors (`isKeyringReadError`) propagate so the
  * diagnostic surfaces can distinguish "missing token" from "broken keyring".
  */
 export async function probeApiToken(): Promise<{ token: string; metadata: AuthMetadata }> {
@@ -127,7 +141,7 @@ export async function getAuthMetadata(): Promise<AuthMetadata> {
     } catch (error) {
         // Permission/scope callers need a sensible default rather than a hard
         // failure when credentials are missing or the keyring is offline.
-        if (error instanceof NoTokenError || error instanceof SecureStoreUnavailableError) {
+        if (error instanceof NoTokenError || isKeyringReadError(error)) {
             return { authMode: 'unknown', source: 'secure-store' }
         }
         throw error
@@ -138,20 +152,95 @@ export async function listStoredUsers(): Promise<StoredUser[]> {
     return getStoredUsers(await readConfig())
 }
 
+/** The token stored in plaintext in the config, when there is one. */
+function plaintextToken(user: StoredUser): string | undefined {
+    return user.api_token?.trim() || undefined
+}
+
+/** Where a stored user's token lives: plaintext in the config, or the keyring. */
+function sourceFor(user: StoredUser): 'config-file' | 'secure-store' {
+    return plaintextToken(user) ? 'config-file' : 'secure-store'
+}
+
+function hasRefreshToken(user: StoredUser): boolean {
+    return user.has_refresh_token === true || Boolean(user.refresh_token?.trim())
+}
+
+/**
+ * Load the stored token, refreshing it first when it expires within
+ * `REFRESH_SKEW_MS`. A record without `access_token_expires_at` holds a token
+ * that never expires, so it is read exactly as it always was: no refresh, no
+ * lock, no network.
+ */
 async function loadTokenForStoredUser(
     user: StoredUser,
 ): Promise<{ token: string; source: 'secure-store' | 'config-file' }> {
-    if (user.api_token?.trim()) {
-        return { token: user.api_token.trim(), source: 'config-file' }
+    const expiresAt = user.access_token_expires_at
+    if (expiresAt !== undefined && expiresAt - Date.now() < REFRESH_SKEW_MS) {
+        if (hasRefreshToken(user)) {
+            const refreshed = await refreshExpiringToken(user.id, expiresAt)
+            if (refreshed) {
+                // A refresh keeps the credential where it was stored.
+                return { token: refreshed, source: sourceFor(user) }
+            }
+        } else if (expiresAt <= Date.now()) {
+            throw new CliError(
+                'NO_TOKEN',
+                `The stored token for ${user.email} has expired and cannot be refreshed.`,
+                ['Run: td auth login'],
+            )
+        }
     }
-    // Let `SecureStoreUnavailableError` propagate — a stored v2 user with the
-    // keyring offline is not the same situation as no credentials at all.
-    const stored = await createSecureStore({
-        serviceName: SERVICE_NAME,
-        account: accountForUser(user.id),
-    }).getSecret()
-    if (stored?.trim()) return { token: stored.trim(), source: 'secure-store' }
+    return loadStoredToken(user)
+}
+
+/**
+ * Rotate an expiring token. Returns `undefined` when the refresh couldn't
+ * reach Todoist but the stored token hasn't expired yet: it still works, and
+ * the next command tries again. Every other failure propagates, since a
+ * rejected refresh token means signing in again.
+ */
+async function refreshExpiringToken(
+    userId: string,
+    expiresAt: number,
+): Promise<string | undefined> {
+    const { refreshStoredToken } = await import('./auth-refresh.js')
+    try {
+        return await refreshStoredToken(userId)
+    } catch (error) {
+        const transient = (error as { code?: unknown }).code === 'AUTH_REFRESH_TRANSIENT'
+        if (transient && expiresAt > Date.now()) return undefined
+        throw error
+    }
+}
+
+async function loadStoredToken(
+    user: StoredUser,
+): Promise<{ token: string; source: 'secure-store' | 'config-file' }> {
+    const plaintext = plaintextToken(user)
+    if (plaintext) {
+        return { token: plaintext, source: 'config-file' }
+    }
+    // Read through cli-core's token store, never the keyring slot directly:
+    // the slot's format belongs to cli-core (it holds both tokens in one
+    // item). Keyring failures propagate as `AUTH_STORE_READ_FAILED` — a stored
+    // v2 user with a broken keyring is not the same situation as no
+    // credentials at all. See `isKeyringReadError`.
+    const active = await createTodoistTokenStore().active(user.id)
+    if (active) return { token: active.token, source: 'secure-store' }
     throw new NoTokenError()
+}
+
+/**
+ * The stored user exists but the keyring could not return its token: the
+ * credential manager is offline, or the entry is missing or unreadable.
+ * Diagnostic surfaces report this apart from "no credentials at all".
+ */
+export function isKeyringReadError(error: unknown): boolean {
+    return (
+        error instanceof SecureStoreUnavailableError ||
+        (error instanceof BaseCliError && error.code === 'AUTH_STORE_READ_FAILED')
+    )
 }
 
 function resolvedToMetadata(resolved: ResolvedUser): AuthMetadata {

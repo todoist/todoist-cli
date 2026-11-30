@@ -29,10 +29,11 @@ eslint/prettier) · semantic-release on merge to `main`.
 │  │                      # review-changes)
 │  ├─ checks/             # Review checks reviewers and Doistbot apply (AGENTS.md links them)
 │  └─ scripts/            # Agent tooling (verify, git hook branch guard, review
-│                         # worktree, end-of-turn gate) and its tests. Not
+│                         # worktree, push check) and its tests. Not
 │                         # published, unlike scripts/
 ├─ .claude/skills/        # Links to .agents/skills/, where Claude Code finds them
-├─ .claude/settings.json  # End-of-turn gate hooks (.codex/hooks.json for Codex)
+├─ .claude/settings.json  # Push check hook (.codex/hooks.json for Codex)
+├─ .pi/extensions/        # Push check for Pi (agent-guard.ts), tested from .agents/scripts/
 ├─ AGENTS.md              # Prescriptive rules: definition of done, skills, build
 │                         # cmds, skill-sync, JSON flag
 ├─ CODEBASE.md            # This file — descriptive map
@@ -180,8 +181,9 @@ New subcommand? Copy a sibling in the target group, wire it in that group's
 - **`config.ts`** — `~/.config/todoist-cli/config.json` read/write,
   `stripLegacyAuthFields`, `AuthMode`, `UpdateChannel`, `AUTH_FLAG_ORDER`.
 - **`auth-provider.ts`** — `createTodoistAuthProvider()`: cli-core PKCE
-  provider with Todoist `validateToken` (builds `auth_mode` / `auth_scope` /
-  `auth_flags` from `getUser`).
+  provider signing in as the client ID metadata document at `OAUTH_CLIENT_ID`,
+  with a Todoist `validateToken` (builds `auth_mode` / `auth_scope` /
+  `auth_flags` from the granted scope, and records `oauth_client_id`).
 - **`auth-store.ts`** — `createTodoistTokenStore()` (cli-core
   `createKeyringTokenStore` wired to the `UserRecordStore` adapter),
   persisted identifier constants (`SERVICE_NAME`, `LEGACY_ACCOUNT`,
@@ -213,7 +215,7 @@ New subcommand? Copy a sibling in the target group, wire it in that group's
   `resolveTaskRef`, `resolveProjectRef`, `resolveProjectId`,
   `resolveSectionId`, `resolveParentTaskId`, `resolveWorkspaceRef`,
   `resolveFolderRef`, `resolveAppRef`, `resolveFromList`,
-  `parseTodoistUrl`, `classifyTodoistUrl`
+  `getProjectIncludingUnjoined`, `parseTodoistUrl`, `classifyTodoistUrl`
 - **`reorder.ts`** — `validateReorderPlacement()` for shared
   `--before` / `--after` / `--position` validation.
 - **`urls.ts`** — `taskUrl`, `projectUrl`, `labelUrl`, `sectionUrl`,
@@ -255,7 +257,12 @@ New subcommand? Copy a sibling in the target group, wire it in that group's
 - **`logger.ts`** — verbose levels 0–4, `initializeLogger`
 - **`dates.ts` / `duration.ts`** — date filters, `"2h30m"` parsing/formatting;
   `parseLocalDate` (strict ISO, bare = local time) and `parseDurationMs` (`30m`/`2h`/`1d`)
-  for the `status set` expiry flags
+  for the `status set` expiry flags; `parseDateOption` checks `YYYY-MM-DD` `--since`/`--until`
+  values. Days are the account's (see AGENTS.md): `formatDateInTimezone(new Date(), timezone)`
+  is the account's today, `dueDateDay` the day a `due.date` falls on, `startOfDayInTimezone`
+  the instant an account day begins (for `--since`/`--until` style ranges), `addDays` calendar
+  arithmetic, `formatDateHeader` the Overdue/Today/Tomorrow heading and `formatDateTime` a
+  readable date and time, all given the zone from `getAccountTimezone()`
 - **`permissions.ts`** — collaborator permission parsing
 - **`help-center.ts`** — Help Center article search/fetch
 - **`progress.ts`** — `--progress-jsonl` JSONL event writer
@@ -300,6 +307,15 @@ All live in `src/lib/refs.ts`:
    substring. The ID goes first so a bare ID never resolves to another entity
    whose name contains it. Use for entities with user-facing names.
    Add new wrappers in `refs.ts`; the internal `resolveRef` is private.
+   A read command whose endpoints accept a workspace project the user hasn't
+   joined passes `{ includeUnjoined: true }` to `resolveProjectRef` /
+   `resolveProjectId`, so an ID or URL also reaches that project (`getProject`
+   404s for those; `getProjectIncludingUnjoined` falls back to the full-data
+   endpoint). Check the endpoint first: template export, for one, fails for
+   unjoined projects, so `template export-*` leaves it off. Commands that
+   write leave it off too: they still need membership. Output that names
+   projects from `getProjects()` won't find an unjoined one, so add the
+   resolved project to that map (see `activity`, `completed`).
 2. **ID-only validation** (`lenientIdRef`) — sync, no API call, returns an ID
    string. Tries `id:` prefix → URL → raw ID → error. Use for entities without
    a `fetchAll` endpoint (comments, reminders).
@@ -323,13 +339,31 @@ file plus a Todoist-specific `validateToken` (`auth-provider.ts`).
 
 Read path (`auth.ts` — `resolveActiveUser` / `getApiToken` / `probeApiToken`):
 env `TODOIST_API_TOKEN` first, then a config-derived target user, then either
-`StoredUser.api_token` (plaintext keyring-offline fallback) or cli-core's
-`createSecureStore` for the keyring slot.
+`StoredUser.api_token` (plaintext keyring-offline fallback) or
+`createTodoistTokenStore().active()`. Never read a keyring slot directly: its
+format belongs to cli-core, which keeps the access and refresh tokens together
+in one `user-<id>` item (and still reads the older layout with a separate
+refresh slot). Keyring read failures surface as `AUTH_STORE_READ_FAILED`;
+`isKeyringReadError` lets diagnostics tell them apart from "no token".
+
+Expiring tokens: `td auth login` signs in as the client ID metadata document
+the Todoist backend serves at `OAUTH_CLIENT_ID`, whose access tokens expire
+after an hour. A user record with `access_token_expires_at` holds one, with its
+refresh token in the same keyring item (or `refresh_token` in plaintext) and the client it was issued to in `oauth_client_id`, which a
+refresh sends. Records without it (accounts that signed in through the
+registered Todoist CLI app, or `td auth token`) hold tokens that never expire
+and are read exactly as above. `auth.ts` refreshes a
+token within `REFRESH_SKEW_MS` of expiring before returning it, loading
+`auth-refresh.ts` (cli-core's `refreshAccessToken`, with a lock file next to
+the config) only then. `getApi()` wraps a refreshable account's fetch with
+`api/refreshing-fetch.ts`, which retries a 401 once with a rotated token, and
+`auth status` / `auth token view` take the same `getTokenRefreshOptions()`.
 
 Write/clear/list all route through `createTodoistTokenStore()`; commands never
 write the config directly. `auth logout` and `auth token view` use
 `withUserRefAware` (`commands/auth/store-wrap.ts`) to substitute the
-global `--user <ref>` that `index.ts` strips from argv before commander runs.
+global `--user <ref>` that `index.ts` strips from argv before commander runs
+(on `active`, `activeBundle` and `clear`).
 
 v1 → v2 migration (`migrate-auth.ts` → cli-core's `migrateLegacyAuth`) runs
 from `postinstall.ts`. Gate is `config.config_version === CONFIG_VERSION`,

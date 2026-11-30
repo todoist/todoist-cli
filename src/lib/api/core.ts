@@ -12,6 +12,7 @@ import {
 } from '@todoist/sdk'
 import { buildReloginCommand } from '../auth-flags.js'
 import { getAuthMetadata, resolveActiveUser } from '../auth.js'
+import { moveInstantToDay, toIntlTimeZone } from '../dates.js'
 import { CliError, SyncCommandError } from '../errors.js'
 import { type AdditionalScopeFlag, oauthScopeFor } from '../oauth-scopes.js'
 import { ensureWriteAllowed, isMutatingApiMethod, isMutatingSyncPayload } from '../permissions.js'
@@ -19,8 +20,24 @@ import { getProgressTracker } from '../progress.js'
 import { PROJECT_LIMIT_HINT } from '../project-limit.js'
 import { withSpinner } from '../spinner.js'
 import { createTrackedFetch } from '../usage-tracking.js'
+import { createRefreshingFetch } from './refreshing-fetch.js'
 
 let apiClient: TodoistApi | null = null
+
+/**
+ * Why the refresh after a 401 failed. The SDK turns a 401 into its own error
+ * with nothing but the status, so `toCliError` reports this reason instead,
+ * a rejected refresh token, say, rather than a bare 401. Once a refresh has
+ * failed, the client doesn't try another for the same token
+ * (`createRefreshingFetch`), so this stays the reason for every later 401.
+ */
+let refreshFailure: unknown
+
+/** Loaded on first use: accounts whose tokens never expire never need it. */
+async function replaceRejected(userId: string, rejectedToken: string): Promise<string> {
+    const { replaceRejectedToken } = await import('../auth-refresh.js')
+    return replaceRejectedToken(userId, rejectedToken)
+}
 
 // Mapping of API method names to user-friendly spinner messages
 const API_SPINNER_MESSAGES: Record<string, { text: string; color?: 'blue' | 'green' | 'yellow' }> =
@@ -83,10 +100,10 @@ const API_SPINNER_MESSAGES: Record<string, { text: string; color?: 'blue' | 'gre
         updateWorkspace: { text: 'Updating workspace...', color: 'yellow' },
         deleteWorkspace: { text: 'Deleting workspace...', color: 'yellow' },
         analyzeProjectHealth: { text: 'Analyzing project health...', color: 'green' },
-        exportTemplateAsFile: { text: 'Exporting template...', color: 'blue' },
+        exportProjectAsCsv: { text: 'Exporting template...', color: 'blue' },
         exportTemplateAsUrl: { text: 'Exporting template URL...', color: 'blue' },
-        createProjectFromTemplate: { text: 'Creating project from template...', color: 'green' },
-        importTemplateIntoProject: { text: 'Importing template...', color: 'green' },
+        addProjectFromCsv: { text: 'Creating project from template...', color: 'green' },
+        importCsvIntoProject: { text: 'Importing template...', color: 'green' },
         importTemplateFromId: { text: 'Importing template...', color: 'green' },
         getCompletedTasksByCompletionDate: { text: 'Loading completed tasks...', color: 'blue' },
         searchCompletedTasks: { text: 'Searching completed tasks...', color: 'blue' },
@@ -114,6 +131,7 @@ const API_SPINNER_MESSAGES: Record<string, { text: string; color?: 'blue' | 'gre
         updateApp: { text: 'Updating app...', color: 'yellow' },
         uploadAppIcon: { text: 'Uploading app icon...', color: 'yellow' },
         deleteApp: { text: 'Deleting app...', color: 'yellow' },
+        resetAppClientSecret: { text: 'Resetting client secret...', color: 'yellow' },
         // Billing — all billing reads share one label so a command that also
         // fetches the user (for locale) reads as a single spinner.
         getSubscriptionInfo: { text: 'Loading billing...', color: 'blue' },
@@ -236,6 +254,7 @@ const METHOD_REQUIRED_FLAG: Record<string, AdditionalScopeFlag> = {
     updateApp: 'app-management',
     uploadAppIcon: 'app-management',
     deleteApp: 'app-management',
+    resetAppClientSecret: 'app-management',
     getBackups: 'backups',
     downloadBackup: 'backups',
     getSubscriptionInfo: 'billing',
@@ -331,6 +350,15 @@ async function toCliError(error: unknown, methodName?: string): Promise<Error> {
         if (status === 403 && getErrorTag(error) === 'PREMIUM_ONLY') {
             return new CliError('PREMIUM_REQUIRED', describeRequestError(error), [PREMIUM_HINT])
         }
+        if (status === 401 && refreshFailure instanceof Error) {
+            // Still AUTH_ERROR, which callers that classify a refused request
+            // by code rely on (`task add-many`), with the refresh's reason.
+            const transient =
+                (refreshFailure as { code?: unknown }).code === 'AUTH_REFRESH_TRANSIENT'
+            return new CliError('AUTH_ERROR', refreshFailure.message, [
+                transient ? 'Try again' : 'Run: td auth login',
+            ])
+        }
         if (status === 401 || status === 403) {
             return new CliError('AUTH_ERROR', error.message, [
                 'Check your API token: td auth status',
@@ -382,15 +410,34 @@ function analyzeAndEmitApiResponse(
     progressTracker.emitApiResponse(1, false, null)
 }
 
-export function createApiForToken(token: string): TodoistApi {
-    const rawApi = new TodoistApi(token, { customFetch: createTrackedFetch() })
+export function createApiForToken(
+    token: string,
+    options: { refresh?: (rejectedToken: string) => Promise<string> } = {},
+): TodoistApi {
+    const trackedFetch = createTrackedFetch()
+    const customFetch = options.refresh
+        ? createRefreshingFetch({
+              fetch: trackedFetch,
+              token,
+              refresh: options.refresh,
+              onRefreshFailed: (error) => {
+                  refreshFailure = error
+              },
+          })
+        : trackedFetch
+    const rawApi = new TodoistApi(token, { customFetch })
     return createSpinnerWrappedApi(rawApi)
 }
 
 export async function getApi(): Promise<TodoistApi> {
     if (!apiClient) {
         const resolved = await resolveActiveUser()
-        apiClient = createApiForToken(resolved.token)
+        apiClient = createApiForToken(
+            resolved.token,
+            resolved.canRefresh
+                ? { refresh: (rejectedToken) => replaceRejected(resolved.id, rejectedToken) }
+                : {},
+        )
         // Seed the user-id cache from config when known so callers like
         // `getCurrentUserId` don't pay an extra `api.getUser()` round trip.
         if (resolved.id && resolved.id !== 'env' && resolved.id !== 'legacy') {
@@ -406,8 +453,8 @@ let currentUserIdCache: string | null = null
 
 export async function getCurrentUserId(): Promise<string> {
     if (currentUserIdCache) return currentUserIdCache
-    const api = await getApi()
-    const user = await api.getUser()
+    // Shares the one `getUser` with the account's time zone and language.
+    const user = await getAccountUser()
     currentUserIdCache = user.id
     return currentUserIdCache
 }
@@ -446,18 +493,20 @@ function getAccountUser(): Promise<AccountUser> {
 let accountTimezoneCache: string | null = null
 
 /**
- * The IANA timezone on the Todoist account, which is what the apps resolve a
+ * The timezone on the Todoist account, which is what the apps resolve a
  * floating due time in. It can differ from the machine clock inside a
  * container, over SSH, or when someone sets their timezone in Todoist and
  * travels, so ordering timed tasks by the local clock reverses pairs around
- * midnight. Falls back to the machine on a failed lookup, and caches for the
- * life of the process.
+ * midnight. An IANA name, or a fixed offset such as `-06:00` for an account
+ * set to `GMT -6:00`, either of which `Intl` accepts. Falls back to the
+ * machine on a failed lookup, and caches for the life of the process.
  */
 export async function getAccountTimezone(): Promise<string | undefined> {
     if (accountTimezoneCache) return accountTimezoneCache
     try {
         const user = await getAccountUser()
-        accountTimezoneCache = user.tzInfo?.timezone || localTimezone()
+        const timezone = user.tzInfo?.timezone
+        accountTimezoneCache = timezone ? toIntlTimeZone(timezone) : localTimezone()
     } catch {
         accountTimezoneCache = localTimezone()
     }
@@ -500,11 +549,33 @@ export async function completeTaskForever(taskId: string): Promise<void> {
 
 export function buildRescheduleDate(inputDate: string, existingDue: DueDate): string {
     const isInputDateOnly = !inputDate.includes('T')
-    if (isInputDateOnly && existingDue.datetime) {
-        const timePart = existingDue.datetime.substring(10)
+    // API v1 sends a timed task's time in `due.date`: `2026-12-10T15:00:00`, or UTC with a `Z`
+    // for a task with a fixed timezone.
+    const timePart = existingDue.date.substring(10)
+    if (isInputDateOnly && timePart) {
+        if (timePart.endsWith('Z') && existingDue.timezone) {
+            const moved = moveInstantToDay(existingDue.date, inputDate, existingDue.timezone)
+            if (moved) return moved
+        }
         return inputDate + timePart
     }
     return inputDate
+}
+
+/**
+ * The `due` an `item_update` sends to move a task to `newDate`. A recurring task keeps its
+ * string, which holds its recurrence. A one-off task sends none, so the API writes one for the
+ * new date: a string sent with the date is kept as it is, and for a task with a fixed timezone
+ * it would show the UTC time, such as `2026-12-13T02:00:00Z`.
+ */
+export function buildRescheduleDue(newDate: string, existingDue: DueDate) {
+    return {
+        date: buildRescheduleDate(newDate, existingDue),
+        ...(existingDue.isRecurring ? { string: existingDue.string } : {}),
+        isRecurring: existingDue.isRecurring,
+        timezone: existingDue.timezone ?? undefined,
+        lang: existingDue.lang ?? undefined,
+    }
 }
 
 export async function rescheduleTask(
@@ -513,18 +584,11 @@ export async function rescheduleTask(
     existingDue: DueDate,
 ): Promise<void> {
     const api = await getApi()
-    const finalDate = buildRescheduleDate(newDate, existingDue)
     await api.sync({
         commands: [
             createCommand('item_update', {
                 id: taskId,
-                due: {
-                    date: finalDate,
-                    string: existingDue.isRecurring ? existingDue.string : finalDate,
-                    isRecurring: existingDue.isRecurring,
-                    timezone: existingDue.timezone ?? undefined,
-                    lang: existingDue.lang ?? undefined,
-                },
+                due: buildRescheduleDue(newDate, existingDue),
             }),
         ],
     })

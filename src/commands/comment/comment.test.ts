@@ -12,11 +12,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 vi.mock('../../lib/api/core.js', () => ({
     getApi: vi.fn(),
     getCurrentUserId: vi.fn(async () => CURRENT_USER_ID),
+    getAccountTimezone: vi.fn(async () => 'America/Chicago'),
 }))
 
-import { getApi } from '../../lib/api/core.js'
+import { getAccountTimezone, getApi } from '../../lib/api/core.js'
 import { setupApiMock } from '../../test-support/api-mock.js'
-import { type MockApi } from '../../test-support/mock-api.js'
+import { fixtures } from '../../test-support/fixtures.js'
+import { type MockApi, mockUnjoinedProject } from '../../test-support/mock-api.js'
 import { registerCommentCommand } from './index.js'
 
 const mockGetApi = vi.mocked(getApi)
@@ -94,6 +96,60 @@ describe('comment list', () => {
         )
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Remember organic'))
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Got it'))
+    })
+
+    it("dates each comment by the account's day, not the UTC day", async () => {
+        // Posted at 8 PM on 8 January in Chicago, which is already 02:00 on the 9th in UTC.
+        const program = createProgram()
+        const consoleSpy = captureConsole()
+
+        mockApi.getTask.mockResolvedValue({ id: 'task-1', content: 'Buy milk' })
+        mockApi.getComments.mockResolvedValue({
+            results: [
+                {
+                    id: 'comment-1',
+                    content: 'Evening note',
+                    postedAt: new Date('2026-01-09T02:00:00Z'),
+                    fileAttachment: null,
+                },
+            ],
+            nextCursor: null,
+        })
+
+        await program.parseAsync(['node', 'td', 'comment', 'list', 'id:task-1'])
+
+        const header = consoleSpy.mock.calls
+            .map((call) => String(call[0]))
+            .find((line) => line.includes('comment-1'))
+        expect(header).toContain('2026-01-08')
+        expect(header).not.toContain('2026-01-09')
+    })
+
+    it('dates each comment by an account on a fixed offset such as GMT -6:00', async () => {
+        // Todoist accounts can use a fixed offset, a name `Intl` does not accept as it is.
+        vi.mocked(getAccountTimezone).mockResolvedValueOnce('GMT -6:00')
+        const program = createProgram()
+        const consoleSpy = captureConsole()
+
+        mockApi.getTask.mockResolvedValue({ id: 'task-1', content: 'Buy milk' })
+        mockApi.getComments.mockResolvedValue({
+            results: [
+                {
+                    id: 'comment-1',
+                    content: 'Evening note',
+                    postedAt: new Date('2026-01-09T02:00:00Z'),
+                    fileAttachment: null,
+                },
+            ],
+            nextCursor: null,
+        })
+
+        await program.parseAsync(['node', 'td', 'comment', 'list', 'id:task-1'])
+
+        const header = consoleSpy.mock.calls
+            .map((call) => String(call[0]))
+            .find((line) => line.includes('comment-1'))
+        expect(header).toContain('2026-01-08')
     })
 
     it('shows "No comments" when empty', async () => {
@@ -838,6 +894,62 @@ describe('comment view', () => {
         ).rejects.toHaveProperty('code', 'INVALID_REF')
     })
 
+    it("shows when the comment was posted in the account's time zone", async () => {
+        // 02:00 UTC on 9 January is 8 PM on the 8th in Chicago, the account's time zone.
+        mockApi.getComment.mockResolvedValue({
+            id: 'comment-1',
+            content: 'Evening note',
+            postedAt: new Date('2026-01-09T02:00:00Z'),
+            taskId: 'task-1',
+        })
+        const consoleSpy = captureConsole()
+
+        await createProgram().parseAsync(['node', 'td', 'comment', 'view', 'id:comment-1'])
+
+        expect(consoleSpy).toHaveBeenCalledWith('Posted:   Jan 8, 2026, 8:00 PM')
+    })
+
+    it('looks the time zone up while the comment loads', async () => {
+        let deliverComment: (comment: unknown) => void = () => {}
+        mockApi.getComment.mockReturnValue(
+            new Promise((resolve) => {
+                deliverComment = resolve
+            }),
+        )
+        captureConsole()
+
+        const run = createProgram().parseAsync(['node', 'td', 'comment', 'view', 'id:comment-1'])
+        await vi.waitFor(() => expect(getAccountTimezone).toHaveBeenCalled())
+        deliverComment({
+            id: 'comment-1',
+            content: 'Note',
+            postedAt: new Date('2026-01-09T02:00:00Z'),
+            taskId: 'task-1',
+        })
+        await run
+    })
+
+    it('does not look the time zone up for --json', async () => {
+        mockApi.getComment.mockResolvedValue({
+            id: 'comment-1',
+            content: 'Note',
+            postedAt: new Date('2026-01-09T02:00:00Z'),
+            taskId: 'task-1',
+        })
+        captureConsole()
+
+        await createProgram().parseAsync([
+            'node',
+            'td',
+            'comment',
+            'view',
+            'id:comment-1',
+            '--json',
+        ])
+
+        expect(getAccountTimezone).not.toHaveBeenCalled()
+    })
+
     describe('the Notified line', () => {
         async function viewComment() {
             const program = createProgram()
@@ -848,7 +960,7 @@ describe('comment view', () => {
             mockApi.getComment.mockResolvedValue({
                 id: 'comment-1',
                 content: 'Please review',
-                postedAt: '2026-01-01T12:00:00Z',
+                postedAt: new Date('2026-01-01T12:00:00Z'),
                 taskId: 'task-1',
                 uidsToNotify: ['user-ana', 'user-bo'],
             })
@@ -885,7 +997,7 @@ describe('comment view', () => {
             mockApi.getComment.mockResolvedValue({
                 id: 'comment-1',
                 content: 'Please review',
-                postedAt: '2026-01-01T12:00:00Z',
+                postedAt: new Date('2026-01-01T12:00:00Z'),
                 projectId: 'proj-1',
                 uidsToNotify: ['user-ana'],
             })
@@ -912,7 +1024,7 @@ describe('comment view', () => {
             mockApi.getComment.mockResolvedValue({
                 id: 'comment-1',
                 content: 'Please review',
-                postedAt: '2026-01-01T12:00:00Z',
+                postedAt: new Date('2026-01-01T12:00:00Z'),
                 taskId: 'task-1',
                 uidsToNotify: [],
             })
@@ -1197,6 +1309,25 @@ describe('project comment list', () => {
             expect.objectContaining({ projectId: 'proj-1' }),
         )
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Project note'))
+    })
+
+    it('lists comments on a workspace project the user has not joined', async () => {
+        captureConsole()
+        mockUnjoinedProject(mockApi, fixtures.projects.unjoined)
+        mockApi.getComments.mockResolvedValue({ results: [], nextCursor: null })
+
+        await createProgram().parseAsync([
+            'node',
+            'td',
+            'comment',
+            'list',
+            'id:unjoined1',
+            '--project',
+        ])
+
+        expect(mockApi.getComments).toHaveBeenCalledWith(
+            expect.objectContaining({ projectId: 'unjoined1' }),
+        )
     })
 
     it('resolves project by name with --project flag', async () => {

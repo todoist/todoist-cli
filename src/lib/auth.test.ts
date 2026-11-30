@@ -18,6 +18,10 @@ interface KeyringMockState {
     constructed: { service: string; account: string }[]
 }
 
+function isRefreshLock(path: string): boolean {
+    return path === `${TEST_CONFIG_PATH}.refresh.lock`
+}
+
 function entryFor(state: KeyringMockState, account: string): KeyringEntryState {
     let e = state.entries.get(account)
     if (!e) {
@@ -33,6 +37,7 @@ describe('lib/auth', () => {
     let readFileMock: ReturnType<typeof vi.fn>
     let unlinkMock: ReturnType<typeof vi.fn>
     let writeFileMock: ReturnType<typeof vi.fn>
+    let lockContent: string | null
     let keyring: KeyringMockState
     let errorSpy: ReturnType<typeof vi.spyOn>
 
@@ -42,19 +47,31 @@ describe('lib/auth', () => {
         vi.unstubAllEnvs()
 
         configContent = null
+        lockContent = null
         keyring = {
             entries: new Map(),
             constructed: [],
         }
 
         mkdirMock = vi.fn().mockResolvedValue(undefined)
-        readFileMock = vi.fn().mockImplementation(async () => {
+        // The token refresh lock sits next to the config file, so reads and
+        // deletes route by path: releasing the lock must not delete the config.
+        readFileMock = vi.fn().mockImplementation(async (path: string) => {
+            if (isRefreshLock(path)) {
+                if (lockContent === null) throw createErrnoError('ENOENT')
+                return lockContent
+            }
             if (configContent === null) {
                 throw createErrnoError('ENOENT')
             }
             return configContent
         })
-        unlinkMock = vi.fn().mockImplementation(async () => {
+        unlinkMock = vi.fn().mockImplementation(async (path: string) => {
+            if (isRefreshLock(path)) {
+                if (lockContent === null) throw createErrnoError('ENOENT')
+                lockContent = null
+                return
+            }
             if (configContent === null) {
                 throw createErrnoError('ENOENT')
             }
@@ -74,6 +91,18 @@ describe('lib/auth', () => {
             readFile: readFileMock,
             unlink: unlinkMock,
             writeFile: writeFileMock,
+            open: vi.fn().mockImplementation(async (path: string) => {
+                if (!isRefreshLock(path)) throw new Error(`unexpected open: ${path}`)
+                if (lockContent !== null) throw createErrnoError('EEXIST')
+                lockContent = ''
+                return {
+                    writeFile: async (content: string) => {
+                        lockContent = content
+                    },
+                    close: async () => {},
+                }
+            }),
+            stat: vi.fn().mockImplementation(async () => ({ mtimeMs: Date.now() })),
         }))
 
         // Override @todoist/cli-core's getConfigPath at the package boundary so
@@ -91,57 +120,40 @@ describe('lib/auth', () => {
             }
         })
 
-        // Mock cli-core's `createSecureStore` directly. Inlining cli-core via
-        // `server.deps.inline` is not sufficient on Linux + npm-linked cli-core:
-        // the dynamic `import('@napi-rs/keyring')` inside cli-core resolves
-        // against the symlink target and bypasses vitest's mock. Mocking
-        // `@todoist/cli-core/auth` is the reliable boundary — it preserves the
-        // typed `SecureStoreUnavailableError` re-export so the actual class
-        // identity carries across the test/import boundary.
-        vi.doMock('@todoist/cli-core/auth', async (importOriginal) => {
-            const actual = await importOriginal<typeof import('@todoist/cli-core/auth')>()
-            const { SecureStoreUnavailableError } = actual
-            return {
-                ...actual,
-                createSecureStore: ({
-                    serviceName,
-                    account,
-                }: {
-                    serviceName: string
-                    account: string
-                }) => {
-                    keyring.constructed.push({ service: serviceName, account })
-                    return {
-                        async getSecret() {
-                            if (keyring.getError) {
-                                throw new SecureStoreUnavailableError(keyring.getError.message)
-                            }
-                            const e = entryFor(keyring, account)
-                            e.getCalls += 1
-                            return e.token
-                        },
-                        async setSecret(password: string) {
-                            if (keyring.setError) {
-                                throw new SecureStoreUnavailableError(keyring.setError.message)
-                            }
-                            const e = entryFor(keyring, account)
-                            e.token = password
-                            e.setCalls.push(password)
-                        },
-                        async deleteSecret() {
-                            if (keyring.deleteError) {
-                                throw new SecureStoreUnavailableError(keyring.deleteError.message)
-                            }
-                            const e = entryFor(keyring, account)
-                            const had = e.token !== null
-                            e.token = null
-                            e.deleteCalls += 1
-                            return had
-                        },
-                    }
-                },
-            }
-        })
+        // Fake the native keyring. cli-core builds its keyring slots
+        // internally, so mocking its exported `createSecureStore` would not
+        // reach the token store; `@napi-rs/keyring` is the boundary that
+        // keeps every read on `keyring`, never the real OS keychain.
+        vi.doMock('@napi-rs/keyring', () => ({
+            AsyncEntry: class {
+                constructor(
+                    service: string,
+                    private readonly account: string,
+                ) {
+                    keyring.constructed.push({ service, account })
+                }
+                async getPassword() {
+                    if (keyring.getError) throw keyring.getError
+                    const e = entryFor(keyring, this.account)
+                    e.getCalls += 1
+                    return e.token
+                }
+                async setPassword(password: string) {
+                    if (keyring.setError) throw keyring.setError
+                    const e = entryFor(keyring, this.account)
+                    e.token = password
+                    e.setCalls.push(password)
+                }
+                async deleteCredential() {
+                    if (keyring.deleteError) throw keyring.deleteError
+                    const e = entryFor(keyring, this.account)
+                    const had = e.token !== null
+                    e.token = null
+                    e.deleteCalls += 1
+                    return had
+                }
+            },
+        }))
 
         errorSpy = captureConsole('error')
     })
@@ -187,6 +199,24 @@ describe('lib/auth', () => {
             token: 'stored-token',
             source: 'secure-store',
         })
+    })
+
+    it('reads the access token from a keychain item that holds both tokens', async () => {
+        // cli-core 2.0.3+ stores the access and refresh tokens together in the
+        // `user-<id>` item. The bearer must be the access token alone.
+        setConfig({
+            config_version: 2,
+            users: [{ id: '111', email: 'a@b.c', has_refresh_token: true }],
+        })
+        entryFor(keyring, 'user-111').token = JSON.stringify({
+            v: 1,
+            accessToken: 'access-111',
+            refreshToken: 'refresh-111',
+        })
+
+        const { getApiToken } = await import('./auth.js')
+
+        await expect(getApiToken()).resolves.toBe('access-111')
     })
 
     it('resolves the configured default user when multiple are stored', async () => {
@@ -355,7 +385,7 @@ describe('lib/auth', () => {
 
     // --- probe / metadata under keyring failure -------------------------------
 
-    it('probeApiToken surfaces SecureStoreUnavailableError instead of NoTokenError', async () => {
+    it('probeApiToken surfaces a keyring read error instead of NoTokenError', async () => {
         // Stored v2 user, no plaintext fallback; keyring is offline. The
         // diagnostic surface needs to tell "credentials missing" apart from
         // "credential manager broken".
@@ -365,10 +395,12 @@ describe('lib/auth', () => {
         })
         keyring.getError = new Error('keychain locked')
 
-        const { probeApiToken } = await import('./auth.js')
-        const { SecureStoreUnavailableError } = await import('@todoist/cli-core/auth')
+        const { isKeyringReadError, NoTokenError, probeApiToken } = await import('./auth.js')
 
-        await expect(probeApiToken()).rejects.toBeInstanceOf(SecureStoreUnavailableError)
+        const error = await probeApiToken().catch((e: unknown) => e)
+        expect(error).not.toBeInstanceOf(NoTokenError)
+        expect(isKeyringReadError(error)).toBe(true)
+        expect(error).toMatchObject({ code: 'AUTH_STORE_READ_FAILED' })
     })
 
     it('getAuthMetadata degrades to unknown when the keyring is offline', async () => {
@@ -386,6 +418,256 @@ describe('lib/auth', () => {
         await expect(getAuthMetadata()).resolves.toEqual({
             authMode: 'unknown',
             source: 'secure-store',
+        })
+    })
+
+    // --- expiring OAuth tokens ------------------------------------------------
+
+    describe('expiring OAuth tokens', () => {
+        const TOKEN_URL = 'https://todoist.com/oauth/access_token'
+        let fetchTodoistMock: ReturnType<typeof vi.fn>
+
+        beforeEach(() => {
+            fetchTodoistMock = vi.fn()
+            vi.doMock('./usage-tracking.js', async (importOriginal) => ({
+                ...(await importOriginal<typeof import('./usage-tracking.js')>()),
+                fetchTodoist: fetchTodoistMock,
+            }))
+        })
+
+        afterEach(() => {
+            // `vi.doMock` registrations outlive `vi.resetModules()`.
+            vi.doUnmock('./auth-refresh.js')
+        })
+
+        function plaintextUser(overrides: Record<string, unknown> = {}) {
+            return {
+                id: '111',
+                email: 'a@b.c',
+                auth_mode: 'read-write',
+                api_token: 'old-access',
+                ...overrides,
+            }
+        }
+
+        function tokenResponse(body: Record<string, unknown>): Response {
+            return new Response(JSON.stringify(body), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+            })
+        }
+
+        function persistedUser(): Record<string, unknown> {
+            return (JSON.parse(configContent as string) as { users: Record<string, unknown>[] })
+                .users[0]
+        }
+
+        it('refreshes a token that expires within a minute and saves the rotated tokens', async () => {
+            setConfig({
+                config_version: 2,
+                users: [
+                    plaintextUser({
+                        refresh_token: 'old-refresh',
+                        access_token_expires_at: Date.now() + 30_000,
+                        has_refresh_token: true,
+                        // Whatever client the CLI signs in as now, a refresh
+                        // goes to the one the token was issued to.
+                        oauth_client_id: 'https://example.com/issuing-client',
+                    }),
+                ],
+            })
+            fetchTodoistMock.mockResolvedValue(
+                tokenResponse({
+                    access_token: 'new-access',
+                    refresh_token: 'new-refresh',
+                    token_type: 'Bearer',
+                    expires_in: 3600,
+                }),
+            )
+
+            const { getApiToken } = await import('./auth.js')
+            const before = Date.now()
+
+            await expect(getApiToken()).resolves.toBe('new-access')
+
+            expect(fetchTodoistMock).toHaveBeenCalledTimes(1)
+            const [url, init] = fetchTodoistMock.mock.calls[0] as [string, RequestInit]
+            expect(String(url)).toBe(TOKEN_URL)
+            expect(Object.fromEntries(new URLSearchParams(String(init.body)))).toMatchObject({
+                grant_type: 'refresh_token',
+                refresh_token: 'old-refresh',
+                client_id: 'https://example.com/issuing-client',
+            })
+            expect(persistedUser()).toMatchObject({
+                api_token: 'new-access',
+                refresh_token: 'new-refresh',
+                has_refresh_token: true,
+                // Kept for the next refresh, which has to go to the same client.
+                oauth_client_id: 'https://example.com/issuing-client',
+            })
+            const expiresAt = persistedUser().access_token_expires_at as number
+            expect(expiresAt).toBeGreaterThanOrEqual(before + 3_600_000)
+            expect(expiresAt).toBeLessThanOrEqual(Date.now() + 3_600_000)
+            // The lock is released, so the next refresh can take it.
+            expect(lockContent).toBeNull()
+        })
+
+        it('never refreshes a token with no stored expiry', async () => {
+            setConfig({ config_version: 2, users: [plaintextUser()] })
+
+            const { getApiToken } = await import('./auth.js')
+
+            await expect(getApiToken()).resolves.toBe('old-access')
+            expect(fetchTodoistMock).not.toHaveBeenCalled()
+        })
+
+        it('keeps using an expiring token it cannot refresh until it has expired', async () => {
+            setConfig({
+                config_version: 2,
+                users: [plaintextUser({ access_token_expires_at: Date.now() + 30_000 })],
+            })
+
+            const { getApiToken } = await import('./auth.js')
+
+            await expect(getApiToken()).resolves.toBe('old-access')
+            expect(fetchTodoistMock).not.toHaveBeenCalled()
+        })
+
+        it('asks for a new login once a token it cannot refresh has expired', async () => {
+            setConfig({
+                config_version: 2,
+                users: [plaintextUser({ access_token_expires_at: Date.now() - 1_000 })],
+            })
+
+            const { getApiToken } = await import('./auth.js')
+
+            await expect(getApiToken()).rejects.toMatchObject({
+                code: 'NO_TOKEN',
+                hints: ['Run: td auth login'],
+            })
+            expect(fetchTodoistMock).not.toHaveBeenCalled()
+        })
+
+        it('reuses a token another process already rotated instead of rotating it again', async () => {
+            setConfig({
+                config_version: 2,
+                users: [
+                    plaintextUser({
+                        api_token: 'rotated-elsewhere',
+                        refresh_token: 'current-refresh',
+                        access_token_expires_at: Date.now() + 1_800_000,
+                        has_refresh_token: true,
+                    }),
+                ],
+            })
+
+            const { replaceRejectedToken } = await import('./auth-refresh.js')
+
+            await expect(replaceRejectedToken('111', 'old-access')).resolves.toBe(
+                'rotated-elsewhere',
+            )
+            expect(fetchTodoistMock).not.toHaveBeenCalled()
+        })
+
+        it('rotates a refused token even when it has not expired yet', async () => {
+            setConfig({
+                config_version: 2,
+                users: [
+                    plaintextUser({
+                        refresh_token: 'old-refresh',
+                        access_token_expires_at: Date.now() + 1_800_000,
+                        has_refresh_token: true,
+                    }),
+                ],
+            })
+            fetchTodoistMock.mockResolvedValue(
+                tokenResponse({
+                    access_token: 'new-access',
+                    refresh_token: 'new-refresh',
+                    token_type: 'Bearer',
+                    expires_in: 3600,
+                }),
+            )
+
+            const { replaceRejectedToken } = await import('./auth-refresh.js')
+
+            await expect(replaceRejectedToken('111', 'old-access')).resolves.toBe('new-access')
+            expect(persistedUser()).toMatchObject({
+                api_token: 'new-access',
+                refresh_token: 'new-refresh',
+            })
+        })
+
+        it('refreshes a keyring-backed account, whose refresh token is only in the keyring', async () => {
+            // The record carries just the flag; the refresh token sits in the
+            // `user-111/refresh` keyring slot, which cli-core reads itself.
+            setConfig({
+                config_version: 2,
+                users: [
+                    {
+                        id: '111',
+                        email: 'a@b.c',
+                        access_token_expires_at: Date.now() + 30_000,
+                        has_refresh_token: true,
+                    },
+                ],
+            })
+            entryFor(keyring, 'user-111').token = 'old-access'
+            const refreshStoredToken = vi.fn().mockResolvedValue('new-access')
+            vi.doMock('./auth-refresh.js', () => ({ refreshStoredToken }))
+
+            const { resolveActiveUser } = await import('./auth.js')
+
+            await expect(resolveActiveUser()).resolves.toMatchObject({
+                token: 'new-access',
+                source: 'secure-store',
+                canRefresh: true,
+            })
+            expect(refreshStoredToken).toHaveBeenCalledWith('111')
+        })
+
+        it('asks for a new login when Todoist rejects the refresh token', async () => {
+            setConfig({
+                config_version: 2,
+                users: [
+                    plaintextUser({
+                        refresh_token: 'revoked-refresh',
+                        access_token_expires_at: Date.now() + 30_000,
+                        has_refresh_token: true,
+                    }),
+                ],
+            })
+            fetchTodoistMock.mockResolvedValue(
+                new Response(JSON.stringify({ error: 'invalid_grant' }), {
+                    status: 400,
+                    headers: { 'Content-Type': 'application/json' },
+                }),
+            )
+
+            const { getApiToken } = await import('./auth.js')
+
+            // Even though the stored token has 30 seconds left, a refresh
+            // token Todoist rejects won't recover; say so now.
+            await expect(getApiToken()).rejects.toMatchObject({ code: 'AUTH_REFRESH_EXPIRED' })
+        })
+
+        it('keeps the stored token when a refresh fails to connect before it expires', async () => {
+            setConfig({
+                config_version: 2,
+                users: [
+                    plaintextUser({
+                        refresh_token: 'old-refresh',
+                        access_token_expires_at: Date.now() + 30_000,
+                        has_refresh_token: true,
+                    }),
+                ],
+            })
+            fetchTodoistMock.mockRejectedValue(new TypeError('fetch failed'))
+
+            const { getApiToken } = await import('./auth.js')
+
+            await expect(getApiToken()).resolves.toBe('old-access')
+            expect(persistedUser()).toMatchObject({ refresh_token: 'old-refresh' })
         })
     })
 

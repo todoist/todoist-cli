@@ -1,12 +1,17 @@
 import { captureConsole, createTestProgram } from '@todoist/cli-core/testing'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../lib/api/core.js', () => ({
     getApi: vi.fn(),
+    // The same zone as the machine's, which the test run pins to UTC.
+    getAccountTimezone: vi.fn(async () => 'UTC'),
 }))
 
+import { getAccountTimezone } from '../../lib/api/core.js'
+
 import { setupApiMock } from '../../test-support/api-mock.js'
-import { type MockApi } from '../../test-support/mock-api.js'
+import { fixtures } from '../../test-support/fixtures.js'
+import { type MockApi, mockUnjoinedProject } from '../../test-support/mock-api.js'
 import { registerCompletedCommand } from './index.js'
 
 function createProgram() {
@@ -70,6 +75,39 @@ describe('completed command', () => {
                 until: getTomorrow(),
             }),
         )
+    })
+
+    describe("the account's day", () => {
+        afterEach(() => {
+            vi.useRealTimers()
+        })
+
+        it("defaults to the account's today when the machine is already on the next day", async () => {
+            // 03:00 UTC on 25 November is still 9 PM on the 24th for an account in Chicago.
+            vi.useFakeTimers({ toFake: ['Date'] })
+            vi.setSystemTime(new Date('2026-11-25T03:00:00Z'))
+            vi.mocked(getAccountTimezone).mockResolvedValueOnce('America/Chicago')
+
+            await createProgram().parseAsync(['node', 'td', 'completed'])
+
+            expect(mockApi.getCompletedTasksByCompletionDate).toHaveBeenCalledWith(
+                expect.objectContaining({ since: '2026-11-24', until: '2026-11-25' }),
+            )
+        })
+
+        it('does not look up the time zone when --since and --until are both given', async () => {
+            await createProgram().parseAsync([
+                'node',
+                'td',
+                'completed',
+                '--since',
+                '2026-08-01',
+                '--until',
+                '2026-08-07',
+            ])
+
+            expect(getAccountTimezone).not.toHaveBeenCalled()
+        })
     })
 
     it('accepts custom date range', async () => {
@@ -157,6 +195,26 @@ describe('completed command', () => {
         expect(mockApi.getCompletedTasksByCompletionDate).not.toHaveBeenCalled()
     })
 
+    it('rejects dates not written as YYYY-MM-DD', async () => {
+        const program = createProgram()
+
+        await expect(
+            program.parseAsync([
+                'node',
+                'td',
+                'completed',
+                '--since',
+                '2026-08-01',
+                '--until',
+                '2026/08/07',
+            ]),
+        ).rejects.toMatchObject({
+            code: 'INVALID_DATE',
+            message: 'Invalid --until date: "2026/08/07"',
+        })
+        expect(mockApi.getCompletedTasksByCompletionDate).not.toHaveBeenCalled()
+    })
+
     it('rejects ranges where until is not later than since', async () => {
         const program = createProgram()
 
@@ -209,6 +267,47 @@ describe('completed command', () => {
                 projectId: 'proj-1',
             }),
         )
+    })
+
+    it('filters by a workspace project the user has not joined', async () => {
+        mockUnjoinedProject(mockApi, fixtures.projects.unjoined)
+        mockApi.getCompletedTasksByCompletionDate.mockResolvedValue({
+            items: [],
+            nextCursor: null,
+        })
+
+        await createProgram().parseAsync(['node', 'td', 'completed', '--project', 'id:unjoined1'])
+
+        expect(mockApi.getCompletedTasksByCompletionDate).toHaveBeenCalledWith(
+            expect.objectContaining({ projectId: 'unjoined1' }),
+        )
+    })
+
+    it('names the project and assignee of an unjoined workspace project', async () => {
+        mockUnjoinedProject(mockApi, fixtures.projects.unjoined)
+        mockApi.getCompletedTasksByCompletionDate.mockResolvedValue({
+            items: [
+                {
+                    id: 'task-1',
+                    content: 'Shipped',
+                    projectId: 'unjoined1',
+                    priority: 1,
+                    responsibleUid: 'user-456',
+                },
+            ],
+            nextCursor: null,
+        })
+        mockApi.getWorkspaceUsers.mockResolvedValue({
+            workspaceUsers: [
+                { userId: 'user-456', fullName: 'Bob Jones', userEmail: 'bob@example.com' },
+            ],
+            hasMore: false,
+        })
+
+        await createProgram().parseAsync(['node', 'td', 'completed', '--project', 'id:unjoined1'])
+
+        expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Other Team Backlog'))
+        expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('+Bob J.'))
     })
 
     it('outputs JSON with --json flag', async () => {

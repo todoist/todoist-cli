@@ -1,251 +1,134 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
+    addDays,
+    dueDateDay,
+    dueDateWallClock,
     formatDateHeader,
-    getLocalDate,
-    isDueBefore,
-    isDueOnDate,
-    parseDueDateToDay,
+    formatDateInTimezone,
+    formatDateTime,
+    moveInstantToDay,
     parseLocalDate,
+    startOfDayInTimezone,
 } from './dates.js'
 
-describe('getLocalDate', () => {
-    it('returns today in YYYY-MM-DD format', () => {
-        const result = getLocalDate(0)
-        expect(result).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-        const now = new Date()
-        const expected = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-        expect(result).toBe(expected)
-    })
-
+describe('addDays', () => {
     it.each([
-        { offset: 1, description: 'tomorrow', comparison: '>' },
-        { offset: -1, description: 'yesterday', comparison: '<' },
-        { offset: 7, description: 'next week', comparison: '>' },
-        { offset: -7, description: 'last week', comparison: '<' },
-    ])('returns $description with offset $offset', ({ offset, comparison }) => {
-        const today = getLocalDate(0)
-        const result = getLocalDate(offset)
-
-        if (comparison === '>') {
-            expect(result > today).toBe(true)
-        } else {
-            expect(result < today).toBe(true)
-        }
+        ['the next day', '2026-01-29', 1, '2026-01-30'],
+        ['across the end of a month', '2026-01-31', 1, '2026-02-01'],
+        ['across the end of a year', '2026-12-31', 1, '2027-01-01'],
+        ['onto a leap day', '2028-02-28', 1, '2028-02-29'],
+        ['back across the start of a month', '2026-03-01', -1, '2026-02-28'],
+        ['a week on', '2026-01-29', 7, '2026-02-05'],
+    ])('counts %s', (_, day, days, expected) => {
+        expect(addDays(day, days)).toBe(expected)
     })
 })
 
 describe('formatDateHeader', () => {
-    const today = getLocalDate(0)
+    const today = '2026-01-29'
 
     it.each([
-        { dateOffset: -1, expected: 'Overdue', description: 'yesterday' },
-        { dateOffset: -7, expected: 'Overdue', description: 'last week' },
-        { date: '2020-01-01', expected: 'Overdue', description: 'old date' },
-        { dateOffset: 0, expected: 'Today', description: 'today' },
-        { dateOffset: 1, expected: 'Tomorrow', description: 'tomorrow' },
-    ])('returns "$expected" for $description', ({ dateOffset, date, expected }) => {
-        const testDate = date ?? getLocalDate(dateOffset ?? 0)
-        expect(formatDateHeader(testDate, today)).toBe(expected)
+        { day: '2026-01-28', expected: 'Overdue', description: 'yesterday' },
+        { day: '2026-01-22', expected: 'Overdue', description: 'last week' },
+        { day: '2020-01-01', expected: 'Overdue', description: 'an old date' },
+        { day: '2026-01-29', expected: 'Today', description: 'today' },
+        { day: '2026-01-30', expected: 'Tomorrow', description: 'tomorrow' },
+        { day: '2026-02-03', expected: 'Feb 3', description: 'a later day' },
+    ])('returns "$expected" for $description', ({ day, expected }) => {
+        expect(formatDateHeader(day, today)).toBe(expected)
     })
 
-    it('returns formatted date for future dates beyond tomorrow', () => {
-        const futureDate = getLocalDate(5)
-        const result = formatDateHeader(futureDate, today)
-        expect(result).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/)
+    it('counts tomorrow from the today it is given, across the end of a year', () => {
+        expect(formatDateHeader('2027-01-01', '2026-12-31')).toBe('Tomorrow')
     })
 })
 
-describe('parseDueDateToDay', () => {
+describe('dueDateDay', () => {
     it.each([
-        { input: '2026-01-29', description: 'date-only format' },
-        { input: '2026-01-29T18:00:00', description: 'datetime format' },
-        { input: '2026-01-29T00:00:00', description: 'midnight' },
-        { input: '2026-01-29T23:59:59', description: 'end of day' },
-    ])('parses $description correctly', ({ input }) => {
-        const result = parseDueDateToDay(input)
-        expect(result.toISOString()).toMatch(/2026-01-29T00:00:00/)
+        ['a date', '2026-01-29'],
+        ['a floating time', '2026-01-29T18:00:00'],
+        ['a floating midnight', '2026-01-29T00:00:00'],
+        ['a floating time just before midnight', '2026-01-29T23:59:59'],
+        ['a floating time with fractional seconds', '2026-01-29T09:30:00.000000'],
+    ])("keeps %s on its own day, whatever the account's time zone", (_, dueDate) => {
+        expect(dueDateDay(dueDate, 'Asia/Tokyo')).toBe('2026-01-29')
+        expect(dueDateDay(dueDate, 'America/Chicago')).toBe('2026-01-29')
+        expect(dueDateDay(dueDate)).toBe('2026-01-29')
     })
 
-    it('normalizes different times on same day to identical dates', () => {
-        const times = ['09:00:00', '12:30:15', '18:00:00', '23:59:59']
-        const results = times.map((time) => parseDueDateToDay(`2026-01-29T${time}`))
-
-        // All should be identical
-        results.forEach((result) => {
-            expect(result.getTime()).toBe(results[0].getTime())
-        })
+    it("places a fixed time on the day it falls on in the account's time zone", () => {
+        // 02:00 UTC on 29 January is 8 PM on the 28th in Chicago and 11 AM on the 29th in Tokyo.
+        expect(dueDateDay('2026-01-29T02:00:00Z', 'America/Chicago')).toBe('2026-01-28')
+        expect(dueDateDay('2026-01-29T02:00:00Z', 'Asia/Tokyo')).toBe('2026-01-29')
+        expect(dueDateDay('2026-01-29T02:00:00.000000Z', '-06:00')).toBe('2026-01-28')
     })
-})
 
-describe('isDueOnDate', () => {
-    it.each([
-        // Same date cases (should return true)
-        {
-            dueDate: '2026-01-29',
-            targetDate: '2026-01-29',
-            expected: true,
-            description: 'exact date match',
-        },
-        {
-            dueDate: '2026-01-29T18:00:00',
-            targetDate: '2026-01-29',
-            expected: true,
-            description: 'datetime on same date (evening)',
-        },
-        {
-            dueDate: '2026-01-29T09:00:00',
-            targetDate: '2026-01-29',
-            expected: true,
-            description: 'datetime on same date (morning)',
-        },
-        {
-            dueDate: '2026-01-29T00:00:00',
-            targetDate: '2026-01-29',
-            expected: true,
-            description: 'datetime on same date (midnight)',
-        },
-        {
-            dueDate: '2026-01-29T23:59:59',
-            targetDate: '2026-01-29',
-            expected: true,
-            description: 'datetime on same date (end of day)',
-        },
-        {
-            dueDate: '2026-01-31T23:00:00',
-            targetDate: '2026-01-31',
-            expected: true,
-            description: 'month end edge case',
-        },
-
-        // Different date cases (should return false)
-        {
-            dueDate: '2026-01-28',
-            targetDate: '2026-01-29',
-            expected: false,
-            description: 'day before',
-        },
-        {
-            dueDate: '2026-01-30',
-            targetDate: '2026-01-29',
-            expected: false,
-            description: 'day after',
-        },
-        {
-            dueDate: '2026-01-28T23:59:59',
-            targetDate: '2026-01-29',
-            expected: false,
-            description: 'late on day before',
-        },
-        {
-            dueDate: '2026-02-01T01:00:00',
-            targetDate: '2026-01-31',
-            expected: false,
-            description: 'month boundary edge case',
-        },
-        {
-            dueDate: '2025-01-29',
-            targetDate: '2026-01-29',
-            expected: false,
-            description: 'year boundary',
-        },
-    ])('returns $expected for $description', ({ dueDate, targetDate, expected }) => {
-        expect(isDueOnDate(dueDate, targetDate)).toBe(expected)
+    it("places a fixed time on the machine's day when no time zone is given", () => {
+        // The test run pins the machine's time zone to UTC.
+        expect(dueDateDay('2026-01-28T23:30:00Z')).toBe('2026-01-28')
     })
 })
 
-describe('isDueBefore', () => {
+describe('dueDateWallClock', () => {
     it.each([
-        // Before cases (should return true)
-        {
-            dueDate: '2026-01-28',
-            targetDate: '2026-01-29',
-            expected: true,
-            description: 'day before (date only)',
-        },
-        {
-            dueDate: '2026-01-28T18:00:00',
-            targetDate: '2026-01-29',
-            expected: true,
-            description: 'day before (with time)',
-        },
-        {
-            dueDate: '2026-01-28T23:59:59',
-            targetDate: '2026-01-29',
-            expected: true,
-            description: 'late on day before',
-        },
-        {
-            dueDate: '2025-12-31T23:59:59',
-            targetDate: '2026-01-01',
-            expected: true,
-            description: 'year boundary edge case',
-        },
-        {
-            dueDate: '2026-01-01',
-            targetDate: '2026-01-15',
-            expected: true,
-            description: 'multiple days before',
-        },
+        ['a floating time', '2026-01-29T18:00:00', '2026-01-29 18:00'],
+        [
+            'a floating time with fractional seconds',
+            '2026-01-29T09:30:00.000000',
+            '2026-01-29 09:30',
+        ],
+    ])('keeps %s on its own clock, whatever the time zone', (_, dueDate, expected) => {
+        expect(dueDateWallClock(dueDate, 'Asia/Tokyo')).toBe(expected)
+        expect(dueDateWallClock(dueDate)).toBe(expected)
+    })
 
-        // Same date cases (should return false regardless of time)
-        {
-            dueDate: '2026-01-29',
-            targetDate: '2026-01-29',
-            expected: false,
-            description: 'same date (date only)',
-        },
-        {
-            dueDate: '2026-01-29T00:00:00',
-            targetDate: '2026-01-29',
-            expected: false,
-            description: 'same date (midnight)',
-        },
-        {
-            dueDate: '2026-01-29T18:00:00',
-            targetDate: '2026-01-29',
-            expected: false,
-            description: 'same date (evening)',
-        },
-        {
-            dueDate: '2026-01-29T23:59:59',
-            targetDate: '2026-01-29',
-            expected: false,
-            description: 'same date (end of day)',
-        },
-        {
-            dueDate: '2026-01-01T00:00:00',
-            targetDate: '2026-01-01',
-            expected: false,
-            description: 'same date (year boundary)',
-        },
+    it('reads a fixed time on the clock of the time zone given', () => {
+        // 02:00 UTC on 29 January is 8 PM on the 28th in Chicago and 11 AM on the 29th in Tokyo.
+        expect(dueDateWallClock('2026-01-29T02:00:00Z', 'America/Chicago')).toBe('2026-01-28 20:00')
+        expect(dueDateWallClock('2026-01-29T02:00:00Z', 'Asia/Tokyo')).toBe('2026-01-29 11:00')
+        expect(dueDateWallClock('2026-01-29T02:00:00.000000Z', 'GMT -6:00')).toBe(
+            '2026-01-28 20:00',
+        )
+    })
 
-        // After cases (should return false)
-        {
-            dueDate: '2026-01-30',
-            targetDate: '2026-01-29',
-            expected: false,
-            description: 'day after (date only)',
-        },
-        {
-            dueDate: '2026-01-30T01:00:00',
-            targetDate: '2026-01-29',
-            expected: false,
-            description: 'day after (with time)',
-        },
-        {
-            dueDate: '2026-02-01',
-            targetDate: '2026-01-31',
-            expected: false,
-            description: 'month boundary',
-        },
-        {
-            dueDate: '2027-01-29',
-            targetDate: '2026-01-29',
-            expected: false,
-            description: 'year after',
-        },
-    ])('returns $expected for $description', ({ dueDate, targetDate, expected }) => {
-        expect(isDueBefore(dueDate, targetDate)).toBe(expected)
+    it('reads midnight as 00:00', () => {
+        expect(dueDateWallClock('2026-01-29T06:00:00Z', 'America/Chicago')).toBe('2026-01-29 00:00')
+    })
+
+    it("reads a fixed time on the machine's clock when no time zone is given", () => {
+        // The test run pins the machine's time zone to UTC.
+        expect(dueDateWallClock('2026-01-28T23:30:00Z')).toBe('2026-01-28 23:30')
+    })
+})
+
+describe('moveInstantToDay', () => {
+    it.each([
+        // Chile's clocks jump from 00:00 to 01:00 on Sep 6 2026, so 00:30 doesn't exist that day.
+        [
+            'a time a clock change skips at midnight, to just after the jump on the same day',
+            '2026-09-05T04:30:00Z',
+            '2026-09-06',
+            'America/Santiago',
+            '2026-09-06T04:30:00Z',
+        ],
+        // New York's clocks jump from 02:00 to 03:00 on Mar 8 2026.
+        [
+            'a time a clock change skips, forward by the length of the jump',
+            '2026-03-07T07:30:00Z',
+            '2026-03-08',
+            'America/New_York',
+            '2026-03-08T07:30:00Z',
+        ],
+        // 01:30 happens twice in New York on Nov 1 2026: first in EDT, then in EST.
+        [
+            'a time a clock change repeats, to its first occurrence',
+            '2026-10-31T05:30:00Z',
+            '2026-11-01',
+            'America/New_York',
+            '2026-11-01T05:30:00Z',
+        ],
+    ])('moves %s', (_, instant, day, timeZone, expected) => {
+        expect(moveInstantToDay(instant, day, timeZone)).toBe(expected)
     })
 })
 
@@ -404,5 +287,121 @@ describe('parseLocalDate never refuses a real calendar day, in any time zone', (
     it('resolves a repeated autumn hour to its first occurrence', () => {
         process.env.TZ = 'America/New_York'
         expect(parseLocalDate('2026-11-01T01:30')?.toISOString()).toBe('2026-11-01T05:30:00.000Z')
+    })
+})
+
+describe('formatDateInTimezone', () => {
+    // 02:00 UTC on 9 January is still 8 PM on the 8th in Chicago.
+    const instant = new Date('2026-01-09T02:00:00Z')
+
+    it('gives the day the instant falls on in the given time zone', () => {
+        expect(formatDateInTimezone(instant, 'America/Chicago')).toBe('2026-01-08')
+        expect(formatDateInTimezone(instant, 'Asia/Tokyo')).toBe('2026-01-09')
+    })
+
+    it("uses the machine's time zone when none is given", () => {
+        // The test run pins the machine's time zone to UTC.
+        expect(formatDateInTimezone(instant)).toBe('2026-01-09')
+    })
+
+    it('reads a Todoist fixed-offset time zone such as GMT -6:00', () => {
+        expect(formatDateInTimezone(instant, 'GMT -6:00')).toBe('2026-01-08')
+        // 19:00 UTC on 8 January is already 00:30 on the 9th at +5:30.
+        expect(formatDateInTimezone(new Date('2026-01-08T19:00:00Z'), 'GMT +5:30')).toBe(
+            '2026-01-09',
+        )
+    })
+
+    it("uses the machine's time zone for a name it does not know", () => {
+        // The test run pins the machine's time zone to UTC.
+        expect(formatDateInTimezone(instant, 'Mars/Olympus_Mons')).toBe('2026-01-09')
+    })
+
+    it('builds one formatter per time zone however many dates it formats', () => {
+        // A zone no other test uses, so its formatter is built here.
+        const construct = vi.spyOn(Intl, 'DateTimeFormat')
+        for (const day of [9, 10, 11]) {
+            formatDateInTimezone(new Date(Date.UTC(2026, 0, day, 12)), 'Pacific/Chatham')
+        }
+        expect(construct).toHaveBeenCalledTimes(1)
+        construct.mockRestore()
+    })
+})
+
+describe('formatDateTime', () => {
+    // 02:00 UTC on 9 January is still 8 PM on the 8th six hours west of UTC.
+    const instant = new Date('2026-01-09T02:00:00Z')
+
+    it('shows the date and time in the given time zone', () => {
+        expect(formatDateTime(instant, 'America/Chicago')).toBe('Jan 8, 2026, 8:00 PM')
+        expect(formatDateTime(instant, 'GMT -6:00')).toBe('Jan 8, 2026, 8:00 PM')
+    })
+
+    it("uses the machine's time zone when none is given, or for a name it does not know", () => {
+        // The test run pins the machine's time zone to UTC.
+        expect(formatDateTime(instant)).toBe('Jan 9, 2026, 2:00 AM')
+        expect(formatDateTime(instant, 'Mars/Olympus_Mons')).toBe('Jan 9, 2026, 2:00 AM')
+    })
+})
+
+describe('startOfDayInTimezone', () => {
+    it.each([
+        ['a day in UTC', 'UTC', '2025-01-01', '2025-01-01T00:00:00.000Z'],
+        ['a day west of UTC', 'America/Chicago', '2025-01-01', '2025-01-01T06:00:00.000Z'],
+        ['a day east of UTC', 'Asia/Tokyo', '2025-01-01', '2024-12-31T15:00:00.000Z'],
+        ['a day at a Todoist fixed offset', 'GMT +5:30', '2025-01-01', '2024-12-31T18:30:00.000Z'],
+        ['the day clocks go forward', 'America/New_York', '2026-03-08', '2026-03-08T05:00:00.000Z'],
+        [
+            'the day after clocks go forward',
+            'America/New_York',
+            '2026-03-09',
+            '2026-03-09T04:00:00.000Z',
+        ],
+        // Chile skips midnight: 6 September 2026 begins at 01:00, at the new offset.
+        [
+            'a day whose midnight is skipped',
+            'America/Santiago',
+            '2026-09-06',
+            '2026-09-06T04:00:00.000Z',
+        ],
+        // Chile goes back from 00:00 to 23:00 on the 4th, so the 5th begins an hour later.
+        [
+            'a day after clocks go back at midnight',
+            'America/Santiago',
+            '2026-04-05',
+            '2026-04-05T04:00:00.000Z',
+        ],
+    ])('finds the start of %s', (_, timeZone, day, expected) => {
+        expect(startOfDayInTimezone(day, timeZone).toISOString()).toBe(expected)
+    })
+
+    it.each([
+        'America/New_York',
+        'America/Santiago',
+        'America/Havana',
+        'Asia/Beirut',
+        'Africa/Cairo',
+        'Australia/Lord_Howe',
+        'Asia/Kolkata',
+        'Pacific/Chatham',
+    ])('gives every day of 2026 in %s a start on that day, right after the day before', (zone) => {
+        const wrong: string[] = []
+        for (let offset = 0; offset < 365; offset++) {
+            const day = addDays('2026-01-01', offset)
+            const start = startOfDayInTimezone(day, zone).getTime()
+            const onDay = formatDateInTimezone(new Date(start), zone) === day
+            const afterDayBefore =
+                formatDateInTimezone(new Date(start - 1), zone) === addDays(day, -1)
+            if (!onDay || !afterDayBefore) wrong.push(day)
+        }
+        expect(wrong).toEqual([])
+    })
+
+    it("uses the machine's time zone when none is given, or for a name it does not know", () => {
+        // The test run pins the machine's time zone to UTC.
+        expect(startOfDayInTimezone('2025-01-01').toISOString()).toBe('2025-01-01T00:00:00.000Z')
+        expect(startOfDayInTimezone('2025-01-01', 'Mars/Olympus_Mons').toISOString()).toBe(
+            '2025-01-01T00:00:00.000Z',
+        )
     })
 })

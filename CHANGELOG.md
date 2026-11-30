@@ -1,3 +1,138 @@
+## [7.6.2](https://github.com/todoist/todoist-cli/compare/v7.6.1...v7.6.2) (2026-11-30)
+
+### Bug Fixes
+
+* **reminder:** show reminder times fixed in UTC on the local clock ([#712](https://github.com/todoist/todoist-cli/issues/712)) ([6a2ed60](https://github.com/todoist/todoist-cli/commit/6a2ed60025c803ca1e4f04747a161f19c554b6c8))
+
+## [7.6.1](https://github.com/todoist/todoist-cli/compare/v7.6.0...v7.6.1) (2026-11-30)
+
+### Bug Fixes
+
+* **task:** keep a task's time when td task reschedule moves its day ([#709](https://github.com/todoist/todoist-cli/issues/709)) ([a8eb8f6](https://github.com/todoist/todoist-cli/commit/a8eb8f6050860a84f40a0f2045f1a2b1f95415fd)), closes [todoist/todoist-mcp#777](https://github.com/todoist/todoist-mcp/issues/777)
+
+## [7.6.0](https://github.com/todoist/todoist-cli/compare/v7.5.6...v7.6.0) (2026-11-27)
+
+### Features
+
+* sort td today and td upcoming the way the Todoist apps do ([#706](https://github.com/todoist/todoist-cli/issues/706)) ([e881bf3](https://github.com/todoist/todoist-cli/commit/e881bf3695a0f5cc2a95a70b11b75fa6ce6db53c)), closes [#693](https://github.com/todoist/todoist-cli/issues/693) [#693](https://github.com/todoist/todoist-cli/issues/693) [#693](https://github.com/todoist/todoist-cli/issues/693)
+
+### Bug Fixes
+
+* **activity:** read --since and --until as whole days in the account's time zone ([#707](https://github.com/todoist/todoist-cli/issues/707)) ([a7eba96](https://github.com/todoist/todoist-cli/commit/a7eba96b20b7f39dd03151ab48b976f5055d81a0)), closes [#687](https://github.com/todoist/todoist-cli/issues/687)
+* **comment:** show when a comment was posted in the account's time zone ([#703](https://github.com/todoist/todoist-cli/issues/703)) ([5803ddc](https://github.com/todoist/todoist-cli/commit/5803ddc624391c8e536dccec96a19156558a8e53)), closes [#692](https://github.com/todoist/todoist-cli/issues/692)
+* **filter:** sort fixed-offset accounts in their own time zone ([#702](https://github.com/todoist/todoist-cli/issues/702)) ([aaac352](https://github.com/todoist/todoist-cli/commit/aaac352b273f26eccd9969a4e670f923845b72f1))
+* use the account's day for today, upcoming and completed ([#705](https://github.com/todoist/todoist-cli/issues/705)) ([34d2707](https://github.com/todoist/todoist-cli/commit/34d2707356db1587585af242fe0f3bdeffd2da0c))
+
+## [7.5.6](https://github.com/todoist/todoist-cli/compare/v7.5.5...v7.5.6) (2026-11-27)
+
+### Bug Fixes
+
+* **upcoming:** group tasks with a time under their day's heading ([#693](https://github.com/todoist/todoist-cli/issues/693)) ([652c373](https://github.com/todoist/todoist-cli/commit/652c373453502c15781bd1a0434248b5f9b7cdc6))
+
+## [7.5.5](https://github.com/todoist/todoist-cli/compare/v7.5.4...v7.5.5) (2026-11-26)
+
+### Bug Fixes
+
+* **comment:** date listed comments by the account's day ([#692](https://github.com/todoist/todoist-cli/issues/692)) ([2e6815b](https://github.com/todoist/todoist-cli/commit/2e6815b4a6d65feaea69bed10da2749c1003a103))
+
+## [7.5.4](https://github.com/todoist/todoist-cli/compare/v7.5.3...v7.5.4) (2026-11-26)
+
+### Bug Fixes
+
+* **deps:** update @todoist/cli-core to 2.0.3 ([#690](https://github.com/todoist/todoist-cli/issues/690)) ([04db5fc](https://github.com/todoist/todoist-cli/commit/04db5fcaa3d9a95e9c53ffde9432bf64a6af2607)), closes [todoist/cli-core#190](https://github.com/todoist/cli-core/issues/190)
+
+## [7.5.3](https://github.com/todoist/todoist-cli/compare/v7.5.2...v7.5.3) (2026-11-26)
+
+### Bug Fixes
+
+* **activity:** ask for the days typed in --since and --until ([#687](https://github.com/todoist/todoist-cli/issues/687)) ([7afda63](https://github.com/todoist/todoist-cli/commit/7afda631d772f7a301635993018e5ad73ff0b8aa))
+* **stats:** count today's completions on the account's day ([#688](https://github.com/todoist/todoist-cli/issues/688)) ([60b8d2d](https://github.com/todoist/todoist-cli/commit/60b8d2da0035f6931dc72f07153dc70e3adf78c0))
+
+## [7.5.2](https://github.com/todoist/todoist-cli/compare/v7.5.1...v7.5.2) (2026-11-26)
+
+### Bug Fixes
+
+* **deps:** update dependency @todoist/sdk to v24.1.4 ([#689](https://github.com/todoist/todoist-cli/issues/689)) ([d907e92](https://github.com/todoist/todoist-cli/commit/d907e929ca0d91ee84fc34d8c117cd782438424b))
+
+## [7.5.1](https://github.com/todoist/todoist-cli/compare/v7.5.0...v7.5.1) (2026-11-26)
+
+### Bug Fixes
+
+* **deps:** update dependency oauth4webapi to v3.8.9 ([#686](https://github.com/todoist/todoist-cli/issues/686)) ([dc0451c](https://github.com/todoist/todoist-cli/commit/dc0451c46eec2f8f405c89b91369d18ecf55e861))
+
+## [7.5.0](https://github.com/todoist/todoist-cli/compare/v7.4.3...v7.5.0) (2026-11-25)
+
+### Features
+
+* **apps:** add td apps reset-secret to rotate an app's client secret ([#685](https://github.com/todoist/todoist-cli/issues/685)) ([98c7814](https://github.com/todoist/todoist-cli/commit/98c7814fd87b609ca322927c8fe3ebce5f48621d))
+
+## [7.4.3](https://github.com/todoist/todoist-cli/compare/v7.4.2...v7.4.3) (2026-11-25)
+
+### Bug Fixes
+
+* **deps:** update @todoist/sdk to 24.1.3 ([#684](https://github.com/todoist/todoist-cli/issues/684)) ([49d6edf](https://github.com/todoist/todoist-cli/commit/49d6edfb5c6aa6e59d549d212679b9e035855896)), closes [todoist/todoist-sdk-typescript#788](https://github.com/todoist/todoist-sdk-typescript/issues/788) [todoist/todoist-sdk-typescript#789](https://github.com/todoist/todoist-sdk-typescript/issues/789) [todoist/todoist-sdk-typescript#790](https://github.com/todoist/todoist-sdk-typescript/issues/790) [#204](https://github.com/todoist/todoist-cli/issues/204)
+* **deps:** update dependency @todoist/sdk to v24.1.3 ([#683](https://github.com/todoist/todoist-cli/issues/683)) ([0a4f92b](https://github.com/todoist/todoist-cli/commit/0a4f92bc02e51ff6152b4b5cbc605da56d3c5af5))
+
+## [7.4.2](https://github.com/todoist/todoist-cli/compare/v7.4.1...v7.4.2) (2026-11-25)
+
+### Bug Fixes
+
+* **deps:** update dependency @todoist/cli-core to v2.0.2 ([#682](https://github.com/todoist/todoist-cli/issues/682)) ([7cede79](https://github.com/todoist/todoist-cli/commit/7cede79faf56a66614bcbc21da52783ee09746ea))
+
+## [7.4.1](https://github.com/todoist/todoist-cli/compare/v7.4.0...v7.4.1) (2026-11-24)
+
+### Bug Fixes
+
+* **deps:** update dependency @todoist/sdk to v24.1.1 ([#679](https://github.com/todoist/todoist-cli/issues/679)) ([2cef98c](https://github.com/todoist/todoist-cli/commit/2cef98c8c10262e3f8810f840f5dce68ce1df127))
+
+## [7.4.0](https://github.com/todoist/todoist-cli/compare/v7.3.1...v7.4.0) (2026-11-23)
+
+### Features
+
+* **auth:** sign in with the Todoist CLI's client ID metadata document ([#678](https://github.com/todoist/todoist-cli/issues/678)) ([033d456](https://github.com/todoist/todoist-cli/commit/033d456f629749a33519ae1f53d4301f24e71d56))
+
+## [7.3.1](https://github.com/todoist/todoist-cli/compare/v7.3.0...v7.3.1) (2026-11-23)
+
+### Bug Fixes
+
+* **deps:** update dependency @todoist/cli-core to v2.0.1 ([#675](https://github.com/todoist/todoist-cli/issues/675)) ([faf99bf](https://github.com/todoist/todoist-cli/commit/faf99bf4b67d9793c2e1389578928278b95b54ff))
+
+## [7.3.0](https://github.com/todoist/todoist-cli/compare/v7.2.0...v7.3.0) (2026-11-23)
+
+### Features
+
+* **auth:** refresh expiring OAuth access tokens ([#677](https://github.com/todoist/todoist-cli/issues/677)) ([f21d545](https://github.com/todoist/todoist-cli/commit/f21d5453c7231d683185a45e858cc3a55954c84e))
+
+## [7.2.0](https://github.com/todoist/todoist-cli/compare/v7.1.3...v7.2.0) (2026-11-23)
+
+### Features
+
+* **project:** set, change and reset project icons ([#670](https://github.com/todoist/todoist-cli/issues/670)) ([a344bba](https://github.com/todoist/todoist-cli/commit/a344bba07eb1ebbb38d3901011bf1f8b91c5834a))
+
+## [7.1.3](https://github.com/todoist/todoist-cli/compare/v7.1.2...v7.1.3) (2026-11-23)
+
+### Bug Fixes
+
+* **deps:** update dependency @todoist/sdk to v24.1.0 ([#668](https://github.com/todoist/todoist-cli/issues/668)) ([ef5b26e](https://github.com/todoist/todoist-cli/commit/ef5b26ea6a851c7d37df63cf398e1dbd360841e4))
+
+## [7.1.2](https://github.com/todoist/todoist-cli/compare/v7.1.1...v7.1.2) (2026-11-23)
+
+### Bug Fixes
+
+* **deps:** update dependency marked to v18.2.1 ([#666](https://github.com/todoist/todoist-cli/issues/666)) ([feb44ff](https://github.com/todoist/todoist-cli/commit/feb44ffbd79ffea393129f42bd2e68f2005a4b21))
+
+## [7.1.1](https://github.com/todoist/todoist-cli/compare/v7.1.0...v7.1.1) (2026-11-22)
+
+### Bug Fixes
+
+* **deps:** update dependency @todoist/sdk to v24 ([#665](https://github.com/todoist/todoist-cli/issues/665)) ([4e796a3](https://github.com/todoist/todoist-cli/commit/4e796a34a3c9d7111ae97e9d7448d08ea0bf094c))
+
+## [7.1.0](https://github.com/todoist/todoist-cli/compare/v7.0.2...v7.1.0) (2026-11-20)
+
+### Features
+
+* **project:** read workspace projects the user hasn't joined ([#664](https://github.com/todoist/todoist-cli/issues/664)) ([9f03e5b](https://github.com/todoist/todoist-cli/commit/9f03e5bcf12a284e403f231eb13cd72bcf85ba90))
+
 ## [7.0.2](https://github.com/todoist/todoist-cli/compare/v7.0.1...v7.0.2) (2026-11-20)
 
 ### Bug Fixes

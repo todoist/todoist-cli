@@ -3,7 +3,7 @@ import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
 import { printDryRun } from '../../lib/output.js'
 import { lenientIdRef } from '../../lib/refs.js'
-import { formatReminderTime } from './helpers.js'
+import { describeReminderTime } from './helpers.js'
 
 interface DeleteOptions {
     yes?: boolean
@@ -20,19 +20,19 @@ export async function deleteReminderCmd(reminderId: string, options: DeleteOptio
         throw new CliError('NOT_FOUND', `Reminder not found: ${id}`)
     }
 
-    const timeDesc = formatReminderTime(reminder)
-
     if (options.dryRun) {
-        printDryRun('delete reminder', { Reminder: timeDesc })
+        printDryRun('delete reminder', { Reminder: await describeReminderTime(reminder) })
         return
     }
 
     if (!options.yes) {
-        console.log(`Would delete reminder: ${timeDesc}`)
+        console.log(`Would delete reminder: ${await describeReminderTime(reminder)}`)
         console.log('Use --yes to confirm.')
         return
     }
 
     await apiDeleteReminder(id)
-    if (!isQuiet()) console.log(`Deleted reminder: ${timeDesc} (id:${id})`)
+    if (!isQuiet()) {
+        console.log(`Deleted reminder: ${await describeReminderTime(reminder)} (id:${id})`)
+    }
 }

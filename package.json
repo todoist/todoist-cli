@@ -1,6 +1,6 @@
 {
   "name": "@todoist/cli",
-  "version": "7.0.2",
+  "version": "7.6.2",
   "description": "TypeScript CLI for Todoist",
   "type": "module",
   "main": "dist/index.js",
@@ -12,8 +12,8 @@
     "dev": "tsc -p tsconfig.build.json --watch",
     "start": "node dist/index.js",
     "type-check": "tsc --noEmit && tsc --noEmit -p .agents/scripts",
-    "check": "oxlint src .agents/scripts && oxfmt --check",
-    "fix": "oxlint src .agents/scripts --fix && oxfmt",
+    "check": "oxlint src .agents/scripts .pi && oxfmt --check",
+    "fix": "oxlint src .agents/scripts .pi --fix && oxfmt",
     "postinstall": "node scripts/postinstall.js",
     "check:skill-sync": "node scripts/check-skill-sync.js",
     "sync:skill": "npm run build && node scripts/sync-skill.js",
@@ -57,27 +57,27 @@
   "dependencies": {
     "@napi-rs/keyring": "2.1.2",
     "@pnpm/tabtab": "0.5.4",
-    "@todoist/cli-core": "2.0.0",
-    "@todoist/sdk": "21.1.0",
+    "@todoist/cli-core": "2.0.3",
+    "@todoist/sdk": "24.1.4",
     "chalk": "6.0.1",
     "commander": "15.1.0",
     "date-fns": "4.4.0",
-    "marked": "18.2.0",
+    "marked": "18.2.1",
     "marked-terminal-renderer": "2.2.0",
-    "oauth4webapi": "3.8.8",
+    "oauth4webapi": "3.8.9",
     "open": "11.0.4",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@semantic-release/changelog": "7.0.0",
     "@semantic-release/git": "11.0.1",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.10",
     "conventional-changelog-conventionalcommits": "9.3.1",
-    "lefthook": "2.2.2",
-    "oxfmt": "0.78.0",
-    "oxlint": "1.93.0",
+    "lefthook": "2.2.3",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
     "semantic-release": "25.0.9",
     "typescript": "7.0.2",
-    "vitest": "5.1.0"
+    "vitest": "5.1.1"
   }
 }

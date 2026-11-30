@@ -68,6 +68,7 @@ Use this to see a change working, on top of `npm run verify`.
 - **API response shape:** client returns `{ results: T[], nextCursor? }` — always destructure.
 - **Priority mapping:** CLI uses `"p1"`–`"p4"` strings; API uses 4=p1 (highest), 1=p4 (lowest). Use `parsePriority` from `src/lib/task-list.ts`, never hand-roll.
 - **Errors:** throw `CliError(code, message, hints?)` from `src/lib/errors.ts` for anything user-facing. The global `parseAsync().catch` in `src/index.ts` renders it correctly in JSON and pretty modes. The same handler also matches `BaseCliError` (re-exported from `src/lib/errors.ts`) so errors thrown by `@todoist/cli-core` helpers route through the same formatter.
+- **Days are the account's days:** Todoist decides "today", "overdue" and the day a task, comment or completion falls on in the account's time zone, which can differ from the machine's (travel, SSH, containers, CI). Get the zone once with `getAccountTimezone()` from `src/lib/api/core.ts`, then use the helpers in `src/lib/dates.ts`: `formatDateInTimezone(new Date(), timezone)` for today, `dueDateDay(task.due.date, timezone)` for a task's day, `addDays` for the next day. Don't build a day from the machine's clock (`getDate()`, `toLocaleDateString()`) or from UTC (`toISOString().slice(0, 10)`). Look the zone up only on the paths that need it, so `--json` and the like don't pay for a request they don't use.
 
 ## Testing
 
@@ -80,7 +81,7 @@ Tests use vitest with mocked API. `npm run verify` runs them with every other CI
 ## Git hooks and agent tooling
 
 - Commits and pushes to `main` are refused by the git hooks. Work on a branch.
-- When a turn changes code that `npm run verify` has not passed, the end-of-turn hook (Claude Code, Codex, Cursor) sends you back once. Run verify, or stop on purpose and say what is unverified.
+- Your `git push` and `gh pr create` are stopped until `npm run verify` has passed on exactly the commit being pushed (Claude Code, Codex and Cursor hooks, and a Pi extension), or on the same changes before a rebase that only moved `main` under them. Verify, then commit exactly what it saw, or commit first and verify the clean tree. If something must be pushed unverified, ask the person you're working with to push it.
 - Agent tooling lives in `.agents/scripts/`, never in `scripts/` (which ships in the npm package).
 - How it all fits together: [`docs/agents.md`](docs/agents.md).
 
