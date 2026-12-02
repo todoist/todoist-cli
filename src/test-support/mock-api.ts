@@ -165,6 +165,7 @@ export function createMockApi(overrides: Partial<TodoistApi> = {}): MockApi {
         getTemplates: vi.fn().mockResolvedValue({ results: [], nextCursor: null }),
         getTemplate: vi.fn(),
         getTemplateContent: vi.fn(),
+        deleteTemplate: vi.fn().mockResolvedValue(true),
         updateTemplate: vi.fn(),
         importTemplateFromId: vi.fn().mockResolvedValue({
             status: 'ok',

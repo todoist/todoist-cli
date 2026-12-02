@@ -75,6 +75,10 @@ describe('permissions', () => {
         expect(isMutatingApiMethod('exportTemplateAsUrl')).toBe(true)
     })
 
+    it('blocks deleteTemplate for read-only logins', () => {
+        expect(isMutatingApiMethod('deleteTemplate')).toBe(true)
+    })
+
     it('identifies read-only API methods', () => {
         expect(isMutatingApiMethod('getTasks')).toBe(false)
         expect(isMutatingApiMethod('getTask')).toBe(false)
