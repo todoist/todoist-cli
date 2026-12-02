@@ -52,4 +52,14 @@ describe('buildReloginCommand', () => {
             ),
         ).toBe('td auth login --read-only --additional-scopes=app-management,backups')
     })
+
+    it('drops read-only, from the mode and the stored flags, when read-write is asked for', () => {
+        expect(
+            buildReloginCommand(
+                metadata({ authMode: 'read-only', authFlags: ['read-only', 'backups'] }),
+                'app-management',
+                { readWrite: true },
+            ),
+        ).toBe('td auth login --additional-scopes=app-management,backups')
+    })
 })

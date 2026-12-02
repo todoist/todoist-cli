@@ -443,6 +443,26 @@ describe('apps view — enriched fields', () => {
         expect(mockApi.getAppTestToken).not.toHaveBeenCalled()
     })
 
+    it('refuses --include-secrets to an older read-only login that still holds the full app console scope', async () => {
+        // Read-only logins from before dev:app_console:read existed were granted
+        // dev:app_console itself; the read-only mode still decides.
+        mockGetAuthMetadata.mockResolvedValue({
+            authMode: 'read-only',
+            authScope: 'data:read,dev:app_console,backups:read',
+            authFlags: ['read-only', 'app-management', 'backups'],
+            source: 'secure-store',
+        })
+        const program = createProgram()
+
+        const error = await program
+            .parseAsync(['node', 'td', 'apps', 'view', 'id:9909', '--include-secrets'])
+            .catch((e: unknown) => e)
+
+        expect(error).toBeInstanceOf(CliError)
+        expect((error as CliError).code).toBe('READ_ONLY')
+        expect(mockApi.getAppSecrets).not.toHaveBeenCalled()
+    })
+
     it('still views an app under a read-only login without --include-secrets', async () => {
         mockGetAuthMetadata.mockResolvedValue({
             authMode: 'read-only',

@@ -49,14 +49,7 @@ async function ensureCredentialsReadable(): Promise<void> {
     const metadata = await getAuthMetadata()
     if (metadata.authMode !== 'read-only') return
 
-    const relogin = buildReloginCommand(
-        {
-            ...metadata,
-            authMode: 'read-write',
-            authFlags: metadata.authFlags?.filter((flag) => flag !== 'read-only'),
-        },
-        'app-management',
-    )
+    const relogin = buildReloginCommand(metadata, 'app-management', { readWrite: true })
     throw new CliError(
         'READ_ONLY',
         "A read-only login can't reveal an app's client secret, verification token or test token.",

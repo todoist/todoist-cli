@@ -15,11 +15,19 @@ import { AUTH_FLAG_ORDER, type AuthFlag } from './config.js'
  * We still honour a read-only `authMode` even when `auth_flags` is unset
  * (migrated v1 configs), so the suggested command keeps the user read-only
  * rather than silently widening them to read-write.
+ *
+ * Pass `readWrite: true` for something a read-only login can never do: the
+ * command then drops `--read-only` and keeps the user's other flags.
  */
-export function buildReloginCommand(metadata: AuthMetadata, requiredFlag: AuthFlag): string {
+export function buildReloginCommand(
+    metadata: AuthMetadata,
+    requiredFlag: AuthFlag,
+    { readWrite = false }: { readWrite?: boolean } = {},
+): string {
     const existing = metadata.authFlags ?? []
     const merged = new Set<AuthFlag>([...existing, requiredFlag])
     if (metadata.authMode === 'read-only') merged.add('read-only')
+    if (readWrite) merged.delete('read-only')
     const orderedFlags = AUTH_FLAG_ORDER.filter((flag) => merged.has(flag))
     const parts = ['td auth login']
     if (orderedFlags.includes('read-only')) {
