@@ -283,7 +283,7 @@ Examples:
         .addHelpText(
             'after',
             `
-Each run saves a new template. Templates can't be deleted from the CLI yet.
+Each run saves a new template. Delete one with td template delete <id>.
 
 Examples:
   td project save-as-template "Onboarding" --description "Steps for a new hire"

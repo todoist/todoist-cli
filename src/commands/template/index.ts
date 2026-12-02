@@ -8,6 +8,7 @@ import { exportProject, type ExportOptions } from '../project/export.js'
 import { importIntoProject } from '../project/import.js'
 import { createTemplateFromCsv } from './create-from-csv.js'
 import { createFromTemplate } from './create.js'
+import { deleteTemplate, type DeleteTemplateOptions } from './delete.js'
 import { exportTemplateUrl, type ExportUrlOptions } from './export-url.js'
 import { warnDeprecated } from './helpers.js'
 import { listTemplates, TEMPLATE_SOURCE_CHOICES, type ListTemplatesOptions } from './list.js'
@@ -55,6 +56,22 @@ To use a template, see:
         .option('--json', 'Output as JSON')
         .option('--full', 'Include all fields in JSON output')
         .action((id: string, options: ViewTemplateOptions) => viewTemplate(id, options))
+
+    template
+        .command('delete <id>')
+        .description('Delete a saved template (UT_ template ID)')
+        .option('--yes', 'Confirm deletion')
+        .option('--dry-run', 'Preview what would happen without executing')
+        .addHelpText(
+            'after',
+            `
+Gallery templates can't be deleted. Deleting a template doesn't change projects made from it.
+
+Examples:
+  td template delete UT_abc123          # shows what would be deleted
+  td template delete UT_abc123 --yes`,
+        )
+        .action((id: string, options: DeleteTemplateOptions) => deleteTemplate(id, options))
 
     template
         .command('update <id>')
@@ -153,7 +170,7 @@ Examples:
         .addHelpText(
             'after',
             `
-Each run saves a new template. Templates can't be deleted from the CLI yet.
+Each run saves a new template. Delete one with td template delete <id>.
 To save a project as a template, use: td project save-as-template <project> --description "..."
 
 Examples:

@@ -109,6 +109,7 @@ const API_SPINNER_MESSAGES: Record<string, { text: string; color?: 'blue' | 'gre
         importTemplateFromId: { text: 'Importing template...', color: 'green' },
         saveProjectAsTemplate: { text: 'Saving template...', color: 'green' },
         addTemplate: { text: 'Saving template...', color: 'green' },
+        deleteTemplate: { text: 'Deleting template...', color: 'yellow' },
         getTemplates: { text: 'Loading templates...', color: 'blue' },
         getTemplate: { text: 'Loading template...', color: 'blue' },
         getTemplateContent: { text: 'Loading template...', color: 'blue' },
