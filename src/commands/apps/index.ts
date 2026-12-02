@@ -44,7 +44,11 @@ machine unless you do. td apps reset-secret is the exception: it always
 prints the new client secret it creates.
 
 Requires authenticating with the dev:app_console scope:
-  td auth login --additional-scopes=app-management`,
+  td auth login --additional-scopes=app-management
+
+A read-only login gets dev:app_console:read instead, which can list and view
+apps but not change them or use --include-secrets:
+  td auth login --read-only --additional-scopes=app-management`,
         )
 
     apps.command('list')

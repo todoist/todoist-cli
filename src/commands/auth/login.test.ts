@@ -97,7 +97,7 @@ describe('attachTodoistLoginCommand: resolveScopes callback', () => {
                 readOnly: true,
                 flags: { additionalScopes: 'backups,app-management' },
             }),
-        ).toEqual(['data:read', 'dev:app_console', 'backups:read'])
+        ).toEqual(['data:read', 'dev:app_console:read', 'backups:read'])
     })
 })
 

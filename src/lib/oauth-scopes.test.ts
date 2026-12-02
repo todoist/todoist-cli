@@ -113,11 +113,23 @@ describe('resolveAuthScope', () => {
         expect(scope).not.toContain('billing:read_write')
     })
 
+    it('narrows app-management to dev:app_console:read under --read-only', () => {
+        expect(resolveAuthScope({ readOnly: true, additionalScopes: ['app-management'] })).toBe(
+            'data:read,dev:app_console:read',
+        )
+    })
+
+    it('grants the full dev:app_console without --read-only', () => {
+        expect(resolveAuthScope({ additionalScopes: ['app-management'] })).toBe(
+            'data:read_write,data:delete,project:delete,dev:app_console',
+        )
+    })
+
     it('leaves scopes without a read-only variant unchanged', () => {
-        // app-management has no readOnlyScope, so --read-only must not alter it.
-        expect(
-            resolveAuthScope({ readOnly: true, additionalScopes: ['app-management'] }),
-        ).toContain('dev:app_console')
+        // backups:read is already read-only, so it has no readOnlyScope.
+        expect(resolveAuthScope({ readOnly: true, additionalScopes: ['backups'] })).toBe(
+            'data:read,backups:read',
+        )
     })
 
     it('composes a mixed read-only scope set in canonical order', () => {
@@ -127,7 +139,7 @@ describe('resolveAuthScope', () => {
         const flags = parseScopesOption('billing,app-management')
         expect(flags).toEqual(['app-management', 'billing'])
         expect(resolveAuthScope({ readOnly: true, additionalScopes: flags })).toBe(
-            'data:read,dev:app_console,billing:read',
+            'data:read,dev:app_console:read,billing:read',
         )
     })
 

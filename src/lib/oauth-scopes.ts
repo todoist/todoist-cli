@@ -83,6 +83,9 @@ export const ADDITIONAL_SCOPES: readonly ScopeDefinition[] = [
     {
         flag: 'app-management',
         oauthScope: 'dev:app_console',
+        // Reads apps and their settings, but not their credentials: the client
+        // secret, verification token and test token need `dev:app_console`.
+        readOnlyScope: 'dev:app_console:read',
         summary: 'Manage your registered Todoist developer apps (rotate secrets, edit webhooks).',
     },
     {

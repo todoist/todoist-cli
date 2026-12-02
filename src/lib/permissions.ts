@@ -67,7 +67,9 @@ const KNOWN_SAFE_API_METHODS = new Set([
     // Backups
     'getBackups',
     'downloadBackup',
-    // Apps (developer app management — gated by dev:app_console scope)
+    // Apps (developer app management — gated by dev:app_console scope; a
+    // --read-only login holds dev:app_console:read, which the API refuses for the
+    // credential reads, and `td apps view --include-secrets` checks that first)
     'getApps',
     'getApp',
     'getAppSecrets',

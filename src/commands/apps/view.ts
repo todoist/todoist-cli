@@ -1,7 +1,10 @@
 import type { UiExtension } from '@todoist/sdk'
 import chalk from 'chalk'
 import { getAccountTimezone, getApi } from '../../lib/api/core.js'
+import { buildReloginCommand } from '../../lib/auth-flags.js'
+import { getAuthMetadata } from '../../lib/auth.js'
 import { formatDateInTimezone } from '../../lib/dates.js'
+import { CliError } from '../../lib/errors.js'
 import { resolveAppRef } from '../../lib/refs.js'
 import { appInstallUrl } from '../../lib/urls.js'
 import { parseOAuthRedirectUris } from './helpers.js'
@@ -37,10 +40,36 @@ function formatExtensionType(ext: UiExtension): string {
     }
 }
 
+/**
+ * An app's credentials need the full `dev:app_console` scope, which a read-only
+ * login doesn't ask for, so refuse before any request rather than on the first
+ * one. Older read-only logins that hold the full scope keep to the same rule.
+ */
+async function ensureCredentialsReadable(): Promise<void> {
+    const metadata = await getAuthMetadata()
+    if (metadata.authMode !== 'read-only') return
+
+    const relogin = buildReloginCommand(
+        {
+            ...metadata,
+            authMode: 'read-write',
+            authFlags: metadata.authFlags?.filter((flag) => flag !== 'read-only'),
+        },
+        'app-management',
+    )
+    throw new CliError(
+        'READ_ONLY',
+        "A read-only login can't reveal an app's client secret, verification token or test token.",
+        [`Re-run \`${relogin}\` for read-write access, or leave out --include-secrets`],
+    )
+}
+
 export async function viewApp(ref: string, options: ViewAppOptions = {}): Promise<void> {
+    const revealSecrets = Boolean(options.includeSecrets)
+    if (revealSecrets) await ensureCredentialsReadable()
+
     const api = await getApi()
     const app = await resolveAppRef(api, ref)
-    const revealSecrets = Boolean(options.includeSecrets)
 
     // Secret-bearing endpoints (getAppSecrets for clientSecret, verification and test
     // tokens) are gated on `revealSecrets` so we never transport secret data onto the

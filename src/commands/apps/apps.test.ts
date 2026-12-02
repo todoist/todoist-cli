@@ -416,6 +416,47 @@ describe('apps view — enriched fields', () => {
         mockApi.getAppTestToken.mockResolvedValue({ accessToken: null })
         mockApi.getAppDistributionToken.mockResolvedValue(DISTRIBUTION)
         mockApi.getAppWebhook.mockResolvedValue(null)
+        mockGetAuthMetadata.mockResolvedValue({ authMode: 'read-write', source: 'secure-store' })
+    })
+
+    it('refuses --include-secrets under a read-only login before any API call', async () => {
+        mockGetAuthMetadata.mockResolvedValue({
+            authMode: 'read-only',
+            authFlags: ['read-only', 'app-management', 'backups'],
+            source: 'secure-store',
+        })
+        const program = createProgram()
+
+        const error = await program
+            .parseAsync(['node', 'td', 'apps', 'view', 'id:9909', '--include-secrets'])
+            .catch((e: unknown) => e)
+
+        expect(error).toBeInstanceOf(CliError)
+        expect((error as CliError).code).toBe('READ_ONLY')
+        expect((error as CliError).hints?.[0]).toContain(
+            'td auth login --additional-scopes=app-management,backups',
+        )
+        expect((error as CliError).hints?.[0]).not.toContain('--read-only')
+        expect(mockApi.getApp).not.toHaveBeenCalled()
+        expect(mockApi.getAppSecrets).not.toHaveBeenCalled()
+        expect(mockApi.getAppVerificationToken).not.toHaveBeenCalled()
+        expect(mockApi.getAppTestToken).not.toHaveBeenCalled()
+    })
+
+    it('still views an app under a read-only login without --include-secrets', async () => {
+        mockGetAuthMetadata.mockResolvedValue({
+            authMode: 'read-only',
+            authFlags: ['read-only', 'app-management'],
+            source: 'secure-store',
+        })
+        const program = createProgram()
+        const consoleSpy = captureConsole()
+
+        await program.parseAsync(['node', 'td', 'apps', 'view', 'id:9909'])
+
+        const output = consoleSpy.mock.calls.map((c) => c[0]).join('\n')
+        expect(output).toContain('Todoist for VS Code')
+        expect(mockApi.getAppSecrets).not.toHaveBeenCalled()
     })
 
     it('fetches webhook and UI extensions but defers the distribution token when the app has no extensions', async () => {
@@ -2440,6 +2481,7 @@ describe('wrapApiError → MISSING_SCOPE detection', () => {
             source: 'secure-store',
         })
         const wrapped = (await wrapApiError(scopeError(), 'getApps')) as CliError
+        expect(wrapped.hints?.[0]).toContain('dev:app_console:read')
         expect(wrapped.hints?.[0]).toContain('--read-only --additional-scopes=app-management')
     })
 

@@ -52,7 +52,7 @@ describe('createTodoistAuthProvider.validateToken', () => {
         // AUTH_FLAG_ORDER normalises ordering regardless of CLI input.
         expect(account.auth_mode).toBe('read-only')
         expect(account.auth_flags).toEqual(['read-only', 'app-management', 'backups'])
-        expect(account.auth_scope).toBe('data:read,dev:app_console,backups:read')
+        expect(account.auth_scope).toBe('data:read,dev:app_console:read,backups:read')
     })
 
     it('records what Todoist granted, which can be less than was requested', async () => {
@@ -66,7 +66,7 @@ describe('createTodoistAuthProvider.validateToken', () => {
                 flags: { additionalScopes: 'app-management,billing' },
                 clientId: 'https://api.todoist.com/.well-known/oauth-client-cli',
             },
-            scope: 'data:read dev:app_console billing:read',
+            scope: 'data:read dev:app_console:read billing:read',
         })
 
         expect(account).toEqual({
@@ -74,7 +74,7 @@ describe('createTodoistAuthProvider.validateToken', () => {
             email: TEST_USER.email,
             label: TEST_USER.email,
             auth_mode: 'read-only',
-            auth_scope: 'data:read,dev:app_console,billing:read',
+            auth_scope: 'data:read,dev:app_console:read,billing:read',
             auth_flags: ['read-only', 'app-management', 'billing'],
             oauth_client_id: 'https://api.todoist.com/.well-known/oauth-client-cli',
         })

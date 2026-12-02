@@ -62,7 +62,7 @@ td auth logout --json                        # emits `{"ok": true}` (--ndjson is
 
 Opt-in OAuth scopes are requested via `--additional-scopes=<list>` (comma-separated). Run `td auth login --help` for the full list. Currently supported:
 
-- `app-management` — adds the `dev:app_console` scope (manage your registered Todoist apps — rotate secrets, edit webhooks, etc.). Required by `td apps list` and `td apps view`.
+- `app-management` — adds the `dev:app_console` scope, or `dev:app_console:read` when combined with `--read-only` (manage your registered Todoist apps — rotate secrets, edit webhooks, etc.; the read-only scope can list and view apps but not change them or reveal their credentials). Required by `td apps list` and `td apps view`.
 - `backups` — adds the `backups:read` scope (list and download Todoist backups). Required by `td backup list` and `td backup download`.
 - `billing` — adds the `billing:read_write` scope, or `billing:read` when combined with `--read-only` (view subscription, plan, and pricing). Required by `td billing` subcommands.
 
@@ -404,7 +404,7 @@ td apps reset-secret id:9909 --yes --json
 td apps delete id:9909 --yes
 ```
 
-The `apps` command surface manages the user's registered Todoist developer apps (integrations). All `apps` subcommands require the `dev:app_console` OAuth scope — re-run `td auth login --additional-scopes=app-management` to grant it. Without the scope, calls fail with a `MISSING_SCOPE` error pointing at the same hint.
+The `apps` command surface manages the user's registered Todoist developer apps (integrations). All `apps` subcommands require the `dev:app_console` OAuth scope — re-run `td auth login --additional-scopes=app-management` to grant it. Without the scope, calls fail with a `MISSING_SCOPE` error pointing at the same hint. A `--read-only` login gets `dev:app_console:read` instead: `td apps list` and `td apps view` work, but `td apps view --include-secrets` fails with `READ_ONLY` before any API call (the read-only scope cannot read an app's client secret, verification token or test token), and the write subcommands are refused as for any read-only login.
 
 `td apps list` plain output leads with the display name and follows it with `(id:N)` (self-describing in `--accessible` mode), then an indented `Client ID: <client_id> · Client type: <confidential|public>` line, then the description. `--json` / `--ndjson` dump the full app payload (id, clientId, displayName, status, userId, createdAt, serviceUrl, oauthRedirectUri, description, icons, appTokenScopes, clientType).
 
