@@ -202,9 +202,12 @@ New subcommand? Copy a sibling in the target group, wire it in that group's
   `formatChildrenBlock`, `processChildrenJson`, `formatDue` / `formatDueDate`
   (pass the zone from `dueTimezone(dues)`, which looks up the account's zone only
   when a recurring due date is fixed in UTC), `formatPriority`, `formatError`,
-  `formatErrorJson`, `printDryRun`. List commands
+  `formatErrorJson`. List commands
   import cli-core's `outputIds` and `resolveOutputMode` directly to print IDs and
-  validate human, JSON, NDJSON, and IDs-only output.
+  validate human, JSON, NDJSON, and IDs-only output. Destructive commands take
+  the `--yes` / `--dry-run` flow from cli-core too: `printDryRun` for the
+  dry-run preview, and `requireConfirmation` / `previewUnlessConfirmed` for
+  the `CONFIRMATION_REQUIRED` guard and the preview (see `apps/reset-credential.ts`).
 - **`children.ts`** — `--include-children` support: `getTaskChildren()`
   (parentId query plus a nesting probe per child), `buildProjectChildren()`
   (pure; groups a pre-fetched personal-project list), `resolveChildren()`
