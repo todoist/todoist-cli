@@ -175,6 +175,26 @@ describe('a code change', () => {
             expect(lines.some((line) => line.startsWith('✓ report'))).toBe(true)
         })
 
+        it('runs when nothing changed, since verify checks the tree anyway', async () => {
+            repo.git(['commit', '--quiet', '-am', 'change a'])
+            const head = repo.git(['rev-parse', 'HEAD']).stdout.trim()
+            const result = await verify([tooling({ args: ['-c', 'echo ok'] })], { base: head })
+            expect(result).toEqual({ ok: true, recorded: true })
+            expect(lines[0]).toBe('No changes since main; checking the tree anyway.')
+            expect(lines.some((line) => line.startsWith('✓ tests:agents'))).toBe(true)
+        })
+
+        // The agent docs may name the file that went, and a test checks every name they hold.
+        it.each([
+            ['deleted', () => rmSync(join(repo.dir, 'src/a.ts'))],
+            ['renamed', () => repo.git(['mv', 'src/a.ts', 'src/b.ts'])],
+        ])('runs when a file was %s', async (_kind, change) => {
+            change()
+            const result = await verify([tooling({ args: ['-c', 'echo ok'] })])
+            expect(result).toEqual({ ok: true, recorded: true })
+            expect(lines.some((line) => line.startsWith('✓ tests:agents'))).toBe(true)
+        })
+
         it('runs without a default branch to compare with', async () => {
             const result = await verify([tooling({ args: ['-c', 'echo ok'] })], { base: null })
             expect(result).toEqual({ ok: true, recorded: true })

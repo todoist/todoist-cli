@@ -383,7 +383,8 @@ re-migrate a stale legacy slot.
   package's tests only, which publishing runs (`prepublishOnly`). The agent
   tooling's tests in `.agents/scripts/` run apart, through
   `vitest.agents.config.ts` (`npm run test:agents`): in CI on every pull
-  request, and in `npm run verify` when something they read changed.
+  request and every push to `main` and `next`, and in `npm run verify` when
+  something they read changed.
 - **Location:** co-located `*.test.ts` next to the module under test.
 - **Mocks:** `src/test-support/mock-api.ts` — `createMockApi()` returns
   vitest-mocked versions of every SDK method. Use factories from
@@ -423,7 +424,9 @@ re-migrate a stale legacy slot.
   `prepare` script. `pre-commit` refuses commits on `main`, then lints and
   formats staged files and runs the type check; `commit-msg` repeats the
   branch rule for empty commits; `pre-push` refuses pushes to `main`, then
-  runs the package's tests. See `docs/agents.md`.
+  runs `npm test`, the package's tests only; the agent tooling's tests run
+  in CI and in `npm run verify` when something they read changed. See
+  `docs/agents.md`.
 - **Release:** semantic-release on merge to `main` (`.github/workflows/release.yml`).
   Commits must follow Conventional Commits — enforced by
   `check-semantic-pull-request.yml`.

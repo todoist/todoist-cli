@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { readJson } from './state.ts'
-import { AGENT_DOCS } from './tree.ts'
+import { AGENT_DOCS, TEST_HELPERS_DIR } from './tree.ts'
 import type { Step } from './verify.ts'
 
 const bin = (tool: string) => `node_modules/.bin/${tool}`
@@ -28,8 +28,10 @@ export const VERIFY_STEPS: Step[] = [
         waitFor: ['tests'],
         env: CI_ENV,
     },
-    // The agent tooling's own tests, apart from the package's. package-contents.test.ts packs the
-    // package, dist/ included, so they start once the build and the tests have finished writing it.
+    // The agent tooling's own tests, apart from the package's. They start once the package's tests
+    // have finished: package-contents.test.ts packs the package, dist/ included, which the build
+    // and src/index.integration.test.ts write, and two vitest pools side by side slow each other
+    // into timeouts.
     {
         name: 'tests:agents',
         command: bin('vitest'),
@@ -44,7 +46,7 @@ export const VERIFY_STEPS: Step[] = [
             '.agents/',
             'vitest.agents.config.ts',
             ...AGENT_DOCS,
-            'src/test-support/',
+            TEST_HELPERS_DIR,
             '.github/workflows/',
             'package.json',
             'package-lock.json',

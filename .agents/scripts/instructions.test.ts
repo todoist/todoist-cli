@@ -6,7 +6,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { git } from './lib/git.ts'
 import { REPO_ROOT } from './lib/test-repo.ts'
-import { AGENT_DOCS } from './lib/tree.ts'
+import { AGENT_DOCS, TEST_HELPERS_DIR } from './lib/tree.ts'
 
 const SKILLS_DIR = join(REPO_ROOT, '.agents/skills')
 const skills = readdirSync(SKILLS_DIR).filter((name) => !name.startsWith('.'))
@@ -149,7 +149,7 @@ it('names only test helpers that src/test-support/ or @todoist/cli-core/testing 
     const skill = readFileSync(join(SKILLS_DIR, 'write-tests/SKILL.md'), 'utf8')
     const section = skill.split('## Helpers')[1]?.split('\n## ')[0] ?? ''
     const named = [...section.matchAll(/`(\w+)`/g)].map((match) => match[1] ?? '')
-    const supportDir = join(REPO_ROOT, 'src/test-support')
+    const supportDir = join(REPO_ROOT, TEST_HELPERS_DIR)
     const local = readdirSync(supportDir).flatMap((file) =>
         [
             ...readFileSync(join(supportDir, file), 'utf8').matchAll(

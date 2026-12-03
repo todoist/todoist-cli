@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { createWriteStream, mkdirSync, readFileSync } from 'node:fs'
+import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { cleanGitEnv, git } from './git.ts'
 import { forgetPassedPatch, recordPassedPatch } from './patches.ts'
@@ -24,8 +24,9 @@ export type Step = {
     waitFor?: string[]
     env?: Record<string, string>
     /**
-     * Runs only when a path changed since the base starts with one of these. CI runs the step on
-     * every pull request regardless.
+     * Runs only when a path changed since the base starts with one of these, or a file was deleted
+     * or renamed (the agent docs may name it). With nothing changed it runs, as every step does. CI
+     * runs the step on every pull request regardless.
      */
     onlyWhenChanged?: string[]
 }
@@ -77,8 +78,12 @@ export async function runVerify(options: VerifyOptions): Promise<VerifyResult> {
 
     const logDir = join(stateDir(root), 'logs')
     mkdirSync(logDir, { recursive: true })
-    const changed = changes === undefined ? undefined : { paths: changes, since: baseName }
-    const passed = await runSteps(root, steps, logDir, out, changed)
+    // With nothing changed, verify checks the tree anyway, so every step runs.
+    const stepsChanges =
+        changes === undefined || changes.length === 0
+            ? undefined
+            : { paths: changes, since: baseName }
+    const passed = await runSteps(root, steps, logDir, out, stepsChanges)
     if (!passed) return { ok: false, recorded: false }
 
     const after = snapshot(root)
@@ -105,11 +110,17 @@ export async function runVerify(options: VerifyOptions): Promise<VerifyResult> {
 /** The paths that differ from the base, and the base's name for messages. */
 type Changes = { paths: string[]; since: string }
 
-/** Whether a step reads one of the paths that changed. */
-function readsAChange(step: Step, paths: string[]): boolean {
+/**
+ * Whether a step reads one of the paths that changed. A deleted or renamed file counts for every
+ * step, since the agent docs may name it.
+ */
+function readsAChange(root: string, step: Step, paths: string[]): boolean {
     const prefixes = step.onlyWhenChanged
     if (prefixes === undefined) return true
-    return paths.some((path) => prefixes.some((prefix) => path.startsWith(prefix)))
+    return paths.some(
+        (path) =>
+            prefixes.some((prefix) => path.startsWith(prefix)) || !existsSync(join(root, path)),
+    )
 }
 
 async function runSteps(
@@ -117,7 +128,7 @@ async function runSteps(
     steps: Step[],
     logDir: string,
     out: (line: string) => void,
-    changed: Changes | undefined,
+    stepsChanges: Changes | undefined,
 ): Promise<boolean> {
     const results = new Map<string, Promise<boolean>>()
     const start = (step: Step): Promise<boolean> => {
@@ -125,9 +136,9 @@ async function runSteps(
         if (existing) return existing
         // Without a base to compare with, every step runs. A skipped step counts as passed, so the
         // steps that wait for it or run after it still run.
-        if (changed !== undefined && !readsAChange(step, changed.paths)) {
+        if (stepsChanges !== undefined && !readsAChange(root, step, stepsChanges.paths)) {
             out(
-                `- ${step.name} skipped: nothing it reads changed since ${changed.since}; CI runs it on every pull request`,
+                `- ${step.name} skipped: nothing it reads changed since ${stepsChanges.since}; CI runs it on every pull request`,
             )
             const skipped = Promise.resolve(true)
             results.set(step.name, skipped)
