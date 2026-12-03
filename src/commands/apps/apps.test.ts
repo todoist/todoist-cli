@@ -2311,6 +2311,47 @@ describe('apps reset-secret', () => {
         }
     })
 
+    it('with --yes prints exactly the header, client id, new secret and closing warning', async () => {
+        const consoleSpy = captureConsole()
+        primeReset()
+
+        await run('id:9909', '--yes')
+
+        expect(consoleSpy.mock.calls.map((c) => c[0])).toEqual([
+            'Reset the client secret for: Todoist for VS Code (id:9909)',
+            '',
+            '  Client ID:          client-abc',
+            `  Client secret:      ${NEW_SECRET}`,
+            '',
+            'The previous secret no longer works. Update every service that uses it with the new one.',
+        ])
+    })
+
+    it('--dry-run prints exactly the standard dry-run preview', async () => {
+        const consoleSpy = captureConsole()
+        mockApi.getApp.mockResolvedValue(APP_A_DETAIL)
+
+        await run('id:9909', '--dry-run')
+
+        expect(consoleSpy.mock.calls.map((c) => c[0])).toEqual([
+            '[dry-run] Would reset client secret:',
+            '  App: Todoist for VS Code',
+            '  ID: 9909',
+            '  Warning: The current client secret stops working immediately: every service using it breaks until it is updated with the new one.',
+            'Run without --dry-run to execute.',
+        ])
+    })
+
+    it('CONFIRMATION_REQUIRED names the command and carries the warning as its hint', async () => {
+        await expect(run('id:9909', '--json')).rejects.toMatchObject({
+            code: 'CONFIRMATION_REQUIRED',
+            message: 'Pass --yes to execute td apps reset-secret, or --dry-run to preview it.',
+            hints: [
+                'The current client secret stops working immediately: every service using it breaks until it is updated with the new one.',
+            ],
+        })
+    })
+
     it('resolves an app by name before resetting', async () => {
         captureConsole()
         primeReset()
@@ -2529,6 +2570,43 @@ describe('apps reset-verification-token', () => {
         } finally {
             process.argv = originalArgv
         }
+    })
+
+    it('with --yes prints exactly the header, new token and closing warning', async () => {
+        const consoleSpy = captureConsole()
+        primeReset()
+
+        await run('id:9909', '--yes')
+
+        expect(consoleSpy.mock.calls.map((c) => c[0])).toEqual([
+            'Reset the verification token for: Todoist for VS Code (id:9909)',
+            '',
+            `  Verification token: ${NEW_TOKEN}`,
+            '',
+            'The previous verification token no longer works. Update every service that checks it with the new one.',
+        ])
+    })
+
+    it('--dry-run prints exactly the standard dry-run preview', async () => {
+        const consoleSpy = captureConsole()
+        mockApi.getApp.mockResolvedValue(APP_A_DETAIL)
+
+        await run('id:9909', '--dry-run')
+
+        expect(consoleSpy.mock.calls.map((c) => c[0])).toEqual([
+            '[dry-run] Would reset verification token:',
+            '  App: Todoist for VS Code',
+            '  ID: 9909',
+            `  Warning: ${WARNING}`,
+            'Run without --dry-run to execute.',
+        ])
+    })
+
+    it('CONFIRMATION_REQUIRED carries the warning as its hint', async () => {
+        await expect(run('id:9909', '--json')).rejects.toMatchObject({
+            code: 'CONFIRMATION_REQUIRED',
+            hints: [WARNING],
+        })
     })
 
     it('resolves an app by name before resetting', async () => {
