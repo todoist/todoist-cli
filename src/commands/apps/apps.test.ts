@@ -2359,6 +2359,196 @@ describe('apps reset-secret', () => {
     })
 })
 
+describe('apps reset-verification-token', () => {
+    let mockApi: MockApi
+
+    const NEW_TOKEN = 'new-verification-token-123'
+    const WARNING =
+        'The current verification token stops working immediately: every service that checks the signature on requests from Todoist (UI extensions) rejects them until it is updated with the new one.'
+
+    beforeEach(() => {
+        vi.clearAllMocks()
+        mockApi = setupApiMock()
+    })
+
+    afterEach(() => {
+        resetGlobalArgs()
+    })
+
+    function run(...args: string[]) {
+        return createProgram().parseAsync([
+            'node',
+            'td',
+            'apps',
+            'reset-verification-token',
+            ...args,
+        ])
+    }
+
+    function primeReset() {
+        mockApi.getApp.mockResolvedValue(APP_A_DETAIL)
+        mockApi.resetAppVerificationToken.mockResolvedValue({ verificationToken: NEW_TOKEN })
+    }
+
+    it('with --yes resets the token and prints the new one', async () => {
+        const consoleSpy = captureConsole()
+        primeReset()
+
+        await run('id:9909', '--yes')
+
+        expect(mockApi.resetAppVerificationToken).toHaveBeenCalledWith('9909')
+        expect(mockApi.resetAppClientSecret).not.toHaveBeenCalled()
+        const output = consoleSpy.mock.calls.map((c) => c[0]).join('\n')
+        expect(output).toContain('Reset the verification token for: Todoist for VS Code (id:9909)')
+        expect(output).toContain(`  Verification token: ${NEW_TOKEN}`)
+        expect(output).toContain(
+            'The previous verification token no longer works. Update every service that checks it with the new one.',
+        )
+    })
+
+    it('without --yes previews the reset with a warning and sends nothing', async () => {
+        const consoleSpy = captureConsole()
+        mockApi.getApp.mockResolvedValue(APP_A_DETAIL)
+
+        await run('id:9909')
+
+        expect(mockApi.resetAppVerificationToken).not.toHaveBeenCalled()
+        expect(consoleSpy.mock.calls.map((c) => c[0])).toEqual([
+            'Would reset the verification token for: Todoist for VS Code (id:9909)',
+            WARNING,
+            'Use --yes to confirm.',
+        ])
+    })
+
+    it('--dry-run previews with the warning and sends nothing, even with --yes', async () => {
+        const consoleSpy = captureConsole()
+        // Primed so a dry run that leaked into the real path would print the token.
+        primeReset()
+
+        await run('id:9909', '--dry-run', '--yes')
+
+        expect(mockApi.resetAppVerificationToken).not.toHaveBeenCalled()
+        const output = consoleSpy.mock.calls.map((c) => c[0]).join('\n')
+        expect(output).toContain('[dry-run] Would reset verification token:')
+        expect(output).toContain('  App: Todoist for VS Code')
+        expect(output).toContain('  ID: 9909')
+        expect(output).toContain('stops working immediately')
+        expect(output).not.toContain(NEW_TOKEN)
+    })
+
+    it('--json --yes prints the app with the new verificationToken', async () => {
+        const consoleSpy = captureConsole()
+        primeReset()
+
+        await run('id:9909', '--yes', '--json')
+
+        expect(consoleSpy).toHaveBeenCalledTimes(1)
+        expect(JSON.parse(consoleSpy.mock.calls[0][0])).toEqual({
+            id: '9909',
+            clientId: 'client-abc',
+            displayName: 'Todoist for VS Code',
+            status: 'public',
+            serviceUrl: 'http://localhost',
+            oauthRedirectUri: 'vscode://doist.todoist-vs-code/auth-complete',
+            appTokenScopes: ['data:read', 'data:read_write'],
+            clientType: 'confidential',
+            iconSm: null,
+            iconMd: 'https://cdn.example.com/icon.png',
+            iconLg: null,
+            userCount: 42,
+            verificationToken: NEW_TOKEN,
+        })
+    })
+
+    it('--json --dry-run prints a JSON preview and sends nothing', async () => {
+        const consoleSpy = captureConsole()
+        primeReset()
+
+        await run('id:9909', '--json', '--dry-run')
+
+        expect(mockApi.resetAppVerificationToken).not.toHaveBeenCalled()
+        expect(consoleSpy).toHaveBeenCalledTimes(1)
+        expect(JSON.parse(consoleSpy.mock.calls[0][0])).toEqual({
+            status: 'preview',
+            command: 'td apps reset-verification-token',
+            messages: [
+                'Would reset the verification token for: Todoist for VS Code (id:9909)',
+                WARNING,
+            ],
+        })
+    })
+
+    it('--json without --yes throws CONFIRMATION_REQUIRED before any API call', async () => {
+        await expect(run('id:9909', '--json')).rejects.toMatchObject({
+            code: 'CONFIRMATION_REQUIRED',
+            message:
+                'Pass --yes to execute td apps reset-verification-token, or --dry-run to preview it.',
+        })
+        expect(mockApi.getApp).not.toHaveBeenCalled()
+        expect(mockApi.resetAppVerificationToken).not.toHaveBeenCalled()
+    })
+
+    it('with --quiet prints only the new token', async () => {
+        const originalArgv = process.argv
+        process.argv = [
+            'node',
+            'td',
+            '--quiet',
+            'apps',
+            'reset-verification-token',
+            'id:9909',
+            '--yes',
+        ]
+        resetGlobalArgs()
+        try {
+            const consoleSpy = captureConsole()
+            primeReset()
+
+            await run('id:9909', '--yes')
+
+            expect(consoleSpy.mock.calls.map((c) => c[0])).toEqual([NEW_TOKEN])
+        } finally {
+            process.argv = originalArgv
+        }
+    })
+
+    it('--quiet without --yes throws CONFIRMATION_REQUIRED before any API call', async () => {
+        const originalArgv = process.argv
+        process.argv = ['node', 'td', '--quiet', 'apps', 'reset-verification-token', 'id:9909']
+        resetGlobalArgs()
+        try {
+            const consoleSpy = captureConsole()
+            primeReset()
+
+            await expect(run('id:9909')).rejects.toMatchObject({
+                code: 'CONFIRMATION_REQUIRED',
+            })
+            expect(mockApi.getApp).not.toHaveBeenCalled()
+            expect(mockApi.resetAppVerificationToken).not.toHaveBeenCalled()
+            expect(consoleSpy).not.toHaveBeenCalled()
+        } finally {
+            process.argv = originalArgv
+        }
+    })
+
+    it('resolves an app by name before resetting', async () => {
+        captureConsole()
+        primeReset()
+        mockApi.getApps.mockResolvedValue([APP_A, APP_B])
+
+        await run('Todoist for VS Code', '--yes')
+
+        expect(mockApi.resetAppVerificationToken).toHaveBeenCalledWith('9909')
+    })
+
+    it('throws APP_NOT_FOUND for an unknown app and never resets', async () => {
+        mockApi.getApps.mockResolvedValue([APP_A])
+
+        await expect(run('nope', '--yes')).rejects.toMatchObject({ code: 'APP_NOT_FOUND' })
+        expect(mockApi.resetAppVerificationToken).not.toHaveBeenCalled()
+    })
+})
+
 describe('apps delete', () => {
     let mockApi: MockApi
 
@@ -2477,6 +2667,7 @@ describe('wrapApiError → MISSING_SCOPE detection', () => {
             'uploadAppIcon',
             'deleteApp',
             'resetAppClientSecret',
+            'resetAppVerificationToken',
         ]) {
             const wrapped = (await wrapApiError(scopeError(), method)) as CliError
             expect(wrapped.code).toBe('MISSING_SCOPE')

@@ -6,6 +6,7 @@ import { deleteApp } from './delete.js'
 import { APP_ICON_SIZES } from './helpers.js'
 import { listApps } from './list.js'
 import { resetAppSecret } from './reset-secret.js'
+import { resetAppVerificationToken } from './reset-verification-token.js'
 import { updateApp } from './update.js'
 import { viewApp } from './view.js'
 
@@ -35,13 +36,15 @@ Examples:
   td apps update id:9909 --icon ./icon-60.png --icon-size small
   td apps reset-secret id:9909 --yes
   td apps reset-secret id:9909 --yes --json
+  td apps reset-verification-token id:9909 --yes
   td apps delete id:9909 --yes
 
 In td apps view, sensitive values (client id, client secret, verification
 token, test token, distribution token) are hidden by default. Pass
 --include-secrets to fetch and reveal them; they are not pulled onto your
-machine unless you do. td apps reset-secret is the exception: it always
-prints the new client secret it creates.
+machine unless you do. td apps reset-secret and td apps
+reset-verification-token are the exceptions: they always print the new value
+they create.
 
 Requires authenticating with the dev:app_console scope:
   td auth login --additional-scopes=app-management
@@ -145,6 +148,38 @@ Examples:
                 return
             }
             return resetAppSecret(ref, options)
+        })
+
+    const resetVerificationTokenCmd = apps
+        .command('reset-verification-token [ref]')
+        .description(
+            "Reset an app's verification token and print the new one (by name, id:N, or raw id)",
+        )
+        .option('--yes', 'Confirm the reset (the current token stops working immediately)')
+        .option('--dry-run', 'Preview what would happen without executing')
+        .option('--json', 'Output the app and its new verification token as JSON')
+        .addHelpText(
+            'after',
+            `
+Todoist signs the requests it sends to the app's UI extensions with the
+verification token. The current token stops working immediately, with no
+overlap period: every service that checks those signatures rejects Todoist's
+requests until it is updated with the new token. Without --yes the command
+only previews the reset and sends nothing.
+
+Only the app's owner can reset its verification token.
+
+Examples:
+  td apps reset-verification-token id:9909
+  td apps reset-verification-token id:9909 --yes
+  td apps reset-verification-token "Todoist for VS Code" --yes --json`,
+        )
+        .action((ref, options) => {
+            if (!ref) {
+                failWithUsage(resetVerificationTokenCmd)
+                return
+            }
+            return resetAppVerificationToken(ref, options)
         })
 
     const deleteCmd = apps

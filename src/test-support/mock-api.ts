@@ -193,6 +193,7 @@ export function createMockApi(overrides: Partial<TodoistApi> = {}): MockApi {
         uploadAppIcon: vi.fn(),
         deleteApp: vi.fn().mockResolvedValue(true),
         resetAppClientSecret: vi.fn(),
+        resetAppVerificationToken: vi.fn(),
         // Billing
         getSubscriptionInfo: vi.fn(),
         getProPlanDetails: vi.fn(),

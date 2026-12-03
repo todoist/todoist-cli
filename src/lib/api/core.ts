@@ -133,6 +133,7 @@ const API_SPINNER_MESSAGES: Record<string, { text: string; color?: 'blue' | 'gre
         uploadAppIcon: { text: 'Uploading app icon...', color: 'yellow' },
         deleteApp: { text: 'Deleting app...', color: 'yellow' },
         resetAppClientSecret: { text: 'Resetting client secret...', color: 'yellow' },
+        resetAppVerificationToken: { text: 'Resetting verification token...', color: 'yellow' },
         // Billing — all billing reads share one label so a command that also
         // fetches the user (for locale) reads as a single spinner.
         getSubscriptionInfo: { text: 'Loading billing...', color: 'blue' },
@@ -256,6 +257,7 @@ const METHOD_REQUIRED_FLAG: Record<string, AdditionalScopeFlag> = {
     uploadAppIcon: 'app-management',
     deleteApp: 'app-management',
     resetAppClientSecret: 'app-management',
+    resetAppVerificationToken: 'app-management',
     getBackups: 'backups',
     downloadBackup: 'backups',
     getSubscriptionInfo: 'billing',
