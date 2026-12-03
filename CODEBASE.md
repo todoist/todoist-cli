@@ -40,7 +40,8 @@ eslint/prettier) · semantic-release on merge to `main`.
 ├─ CLAUDE.md              # Imports AGENTS.md for Claude Code; nothing else
 ├─ tsconfig.json          # Includes src + tests (used by type-check, IDE)
 ├─ tsconfig.build.json    # Excludes *.test.ts + test-support/ (used by build/dev)
-├─ vitest.config.ts       # Test runner config
+├─ vitest.config.ts       # Test runner config (the package's tests)
+├─ vitest.agents.config.ts # Agent tooling tests (`npm run test:agents`)
 ├─ .oxlintrc.json / .oxfmtrc.json
 ├─ lefthook.yml           # Git hooks (pre-commit, commit-msg, pre-push)
 ├─ docs/agents.md         # How the agent tooling fits together
@@ -378,8 +379,11 @@ re-migrate a stale legacy slot.
 
 ## Testing
 
-- **Runner:** vitest. `npm test` (one-shot), `npm run test:watch`. It also
-  runs the agent tooling's tests in `.agents/scripts/`.
+- **Runner:** vitest. `npm test` (one-shot), `npm run test:watch`: the
+  package's tests only, which publishing runs (`prepublishOnly`). The agent
+  tooling's tests in `.agents/scripts/` run apart, through
+  `vitest.agents.config.ts` (`npm run test:agents`): in CI on every pull
+  request, and in `npm run verify` when something they read changed.
 - **Location:** co-located `*.test.ts` next to the module under test.
 - **Mocks:** `src/test-support/mock-api.ts` — `createMockApi()` returns
   vitest-mocked versions of every SDK method. Use factories from
@@ -419,7 +423,7 @@ re-migrate a stale legacy slot.
   `prepare` script. `pre-commit` refuses commits on `main`, then lints and
   formats staged files and runs the type check; `commit-msg` repeats the
   branch rule for empty commits; `pre-push` refuses pushes to `main`, then
-  runs the tests. See `docs/agents.md`.
+  runs the package's tests. See `docs/agents.md`.
 - **Release:** semantic-release on merge to `main` (`.github/workflows/release.yml`).
   Commits must follow Conventional Commits — enforced by
   `check-semantic-pull-request.yml`.

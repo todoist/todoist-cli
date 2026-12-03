@@ -45,7 +45,8 @@ npm run dev         # watch mode (uses tsconfig.build.json)
 npm run type-check  # type check source + tests (tsconfig.json) and the agent tooling (.agents/scripts)
 npm run check       # lint + format check
 npm run fix         # auto-fix lint + format
-npm test            # run tests
+npm test            # run the package's tests (publishing runs these)
+npm run test:agents # run the agent tooling's tests (.agents/scripts), for changes to the agent tooling
 npm run verify      # every check CI runs (lint, format, types, tests, build, skill sync)
 ```
 

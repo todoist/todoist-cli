@@ -136,6 +136,52 @@ describe('a code change', () => {
         expect(readVerified(repo.dir)).toBeUndefined()
     })
 
+    describe('a step that runs only when what it reads changed', () => {
+        // Fails if it runs, so a pass shows it was skipped.
+        const tooling = (extra: Partial<Step> = {}): Step => ({
+            ...fail('tests:agents'),
+            onlyWhenChanged: ['.agents/', 'vitest.agents.config.ts'],
+            ...extra,
+        })
+
+        it('is skipped, and counts as passed, when nothing it reads changed', async () => {
+            expect(await verify([pass('lint'), tooling()])).toEqual({ ok: true, recorded: true })
+            expect(lines).toContain(
+                '- tests:agents skipped: nothing it reads changed since main; CI runs it on every pull request',
+            )
+            expect(lines.some((line) => line.includes('✗ tests:agents'))).toBe(false)
+        })
+
+        it('runs when a path it reads changed', async () => {
+            repo.write('vitest.agents.config.ts', 'export default {}\n')
+            repo.git(['add', '.'])
+            repo.git(['commit', '--quiet', '-m', 'config'])
+            repo.write('.agents/scripts/new.ts', 'export const n = 1\n')
+            expect(await verify([tooling({ args: ['-c', 'echo ok'] })])).toEqual({
+                ok: true,
+                recorded: true,
+            })
+            expect(lines.some((line) => line.startsWith('✓ tests:agents'))).toBe(true)
+        })
+
+        it('still runs the steps that wait for it or run after it', async () => {
+            const result = await verify([
+                tooling(),
+                pass('skill-sync', { waitFor: ['tests:agents'] }),
+                pass('report', { after: 'tests:agents' }),
+            ])
+            expect(result).toEqual({ ok: true, recorded: true })
+            expect(lines.some((line) => line.startsWith('✓ skill-sync'))).toBe(true)
+            expect(lines.some((line) => line.startsWith('✓ report'))).toBe(true)
+        })
+
+        it('runs without a default branch to compare with', async () => {
+            const result = await verify([tooling({ args: ['-c', 'echo ok'] })], { base: null })
+            expect(result).toEqual({ ok: true, recorded: true })
+            expect(lines.some((line) => line.startsWith('✓ tests:agents'))).toBe(true)
+        })
+    })
+
     it('fails when a command cannot start', async () => {
         const result = await verify([{ name: 'lint', command: 'no-such-command-xyz', args: [] }])
         expect(result.ok).toBe(false)

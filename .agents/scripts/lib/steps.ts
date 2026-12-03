@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { readJson } from './state.ts'
+import { AGENT_DOCS } from './tree.ts'
 import type { Step } from './verify.ts'
 
 const bin = (tool: string) => `node_modules/.bin/${tool}`
@@ -27,6 +28,34 @@ export const VERIFY_STEPS: Step[] = [
         waitFor: ['tests'],
         env: CI_ENV,
     },
+    // The agent tooling's own tests, apart from the package's. package-contents.test.ts packs the
+    // package, dist/ included, so they start once the build and the tests have finished writing it.
+    {
+        name: 'tests:agents',
+        command: bin('vitest'),
+        args: ['run', '--config', 'vitest.agents.config.ts'],
+        env: CI_ENV,
+        waitFor: ['build', 'tests'],
+        // Everything those tests read: the tooling and its tests, the docs and skills
+        // instructions.test.ts checks (and the test helpers they name), the workflows and scripts
+        // steps.test.ts compares, the hook configs and Pi extension the tooling's tests run, and
+        // the dependencies and TypeScript config they run with.
+        onlyWhenChanged: [
+            '.agents/',
+            'vitest.agents.config.ts',
+            ...AGENT_DOCS,
+            'src/test-support/',
+            '.github/workflows/',
+            'package.json',
+            'package-lock.json',
+            'tsconfig.json',
+            'lefthook.yml',
+            '.claude/',
+            '.codex/',
+            '.cursor/',
+            '.pi/',
+        ],
+    },
 ]
 
 /**
@@ -40,6 +69,7 @@ export const CI_EQUIVALENTS: { run: string; steps: string[]; why?: string }[] = 
     { run: 'npm run check', steps: ['lint', 'format'] },
     { run: 'npm run build', steps: ['build'] },
     { run: 'npm test', steps: ['tests'] },
+    { run: 'npm run test:agents', steps: ['tests:agents'] },
     { run: 'npm run check:skill-sync', steps: ['skill-sync'] },
     {
         run: 'gh skill publish --dry-run',

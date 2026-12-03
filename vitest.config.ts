@@ -6,8 +6,9 @@ export default defineConfig({
     test: {
         globals: true,
         root: 'src',
-        // The agent tooling's tests live outside `root`, next to the tooling.
-        include: ['**/*.test.ts', '../.agents/scripts/**/*.test.ts'],
+        // Only the package's own tests: publishing runs them. The agent tooling's tests have their
+        // own config, vitest.agents.config.ts (`npm run test:agents`).
+        include: ['**/*.test.ts'],
         restoreMocks: true,
         // Inline @todoist/cli-core so vitest's module mocks (e.g. vi.doMock for
         // 'node:fs/promises' in auth.test.ts) reach its compiled imports.

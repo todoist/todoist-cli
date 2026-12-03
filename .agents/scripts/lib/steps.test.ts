@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -141,6 +141,20 @@ describe('verify covers CI', () => {
         const step = (name: string) => VERIFY_STEPS.find((candidate) => candidate.name === name)
         expect(step('tests')?.waitFor).toContain('build')
         expect(step('skill-sync')?.waitFor).toContain('tests')
+        // package-contents.test.ts packs the package, dist/ included.
+        expect(step('tests:agents')?.waitFor).toEqual(expect.arrayContaining(['build', 'tests']))
+    })
+
+    it('skips the agent tooling tests only for paths that exist', () => {
+        const step = VERIFY_STEPS.find((candidate) => candidate.name === 'tests:agents')
+        expect(step?.onlyWhenChanged).toEqual(
+            expect.arrayContaining(['.agents/', 'vitest.agents.config.ts']),
+        )
+        // hook-wiring.test.ts checks .cursor/ holds no hooks file, so adding one runs the tests.
+        const missing = (step?.onlyWhenChanged ?? []).filter(
+            (path) => path !== '.cursor/' && !existsSync(join(REPO_ROOT, path)),
+        )
+        expect(missing).toEqual([])
     })
 })
 
