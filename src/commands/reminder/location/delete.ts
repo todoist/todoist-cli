@@ -1,9 +1,9 @@
+import { printDryRun } from '@todoist/cli-core'
 import {
     deleteLocationReminder as apiDeleteLocationReminder,
     getLocationReminderById,
 } from '../../../lib/api/reminders.js'
 import { isQuiet } from '../../../lib/global-args.js'
-import { printDryRun } from '../../../lib/output.js'
 import { lenientIdRef } from '../../../lib/refs.js'
 import { formatLocationReminderRow } from '../helpers.js'
 

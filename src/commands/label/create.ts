@@ -1,8 +1,9 @@
+import { printDryRun } from '@todoist/cli-core'
 import type { ColorKey } from '@todoist/sdk'
 import chalk from 'chalk'
 import { getApi } from '../../lib/api/core.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { formatJson, printDryRun } from '../../lib/output.js'
+import { formatJson } from '../../lib/output.js'
 
 export interface CreateOptions {
     name: string

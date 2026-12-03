@@ -1,3 +1,4 @@
+import { printDryRun } from '@todoist/cli-core'
 import {
     updateReminder as apiUpdateReminder,
     getReminderById,
@@ -6,7 +7,7 @@ import {
 import { formatDuration, parseDuration } from '../../lib/duration.js'
 import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { formatJson, printDryRun } from '../../lib/output.js'
+import { formatJson } from '../../lib/output.js'
 import { lenientIdRef } from '../../lib/refs.js'
 import { formatUrgentBadge, parseDateTime } from './helpers.js'
 

@@ -1,3 +1,4 @@
+import { printDryRun } from '@todoist/cli-core'
 import {
     type Filter,
     PartialFilterSaveError,
@@ -6,7 +7,6 @@ import {
 } from '../../lib/api/filters.js'
 import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { printDryRun } from '../../lib/output.js'
 import {
     type ParsedViewFlags,
     parseViewOptionFlags,

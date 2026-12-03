@@ -1,6 +1,6 @@
+import { printDryRun } from '@todoist/cli-core'
 import { markNotificationRead, rejectInvitation } from '../../lib/api/notifications.js'
 import { CliError } from '../../lib/errors.js'
-import { printDryRun } from '../../lib/output.js'
 import { resolveNotification } from './helpers.js'
 
 export async function rejectNotification(

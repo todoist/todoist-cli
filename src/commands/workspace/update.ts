@@ -1,9 +1,9 @@
+import { printDryRun } from '@todoist/cli-core'
 import type { UpdateWorkspaceArgs } from '@todoist/sdk'
 import { getApi } from '../../lib/api/core.js'
 import { clearWorkspaceCache, fetchWorkspaces } from '../../lib/api/workspaces.js'
 import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { printDryRun } from '../../lib/output.js'
 import { resolveWorkspaceRef } from '../../lib/refs.js'
 import { assertWorkspaceAdmin, formatWorkspaceJson } from './helpers.js'
 

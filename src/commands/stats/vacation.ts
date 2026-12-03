@@ -1,8 +1,8 @@
+import { printDryRun } from '@todoist/cli-core'
 import type { Command } from 'commander'
 import { updateGoals } from '../../lib/api/stats.js'
 import { CliError } from '../../lib/errors.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
-import { printDryRun } from '../../lib/output.js'
 
 interface VacationOptions {
     on?: boolean

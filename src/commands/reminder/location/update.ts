@@ -1,10 +1,11 @@
+import { printDryRun } from '@todoist/cli-core'
 import {
     updateLocationReminder as apiUpdateLocationReminder,
     type UpdateLocationReminderArgs,
 } from '../../../lib/api/reminders.js'
 import { CliError } from '../../../lib/errors.js'
 import { isQuiet } from '../../../lib/global-args.js'
-import { formatJson, printDryRun } from '../../../lib/output.js'
+import { formatJson } from '../../../lib/output.js'
 import { lenientIdRef } from '../../../lib/refs.js'
 import {
     formatLocationReminderRow,

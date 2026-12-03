@@ -1,7 +1,8 @@
+import { printDryRun } from '@todoist/cli-core'
 import { getApi } from '../../lib/api/core.js'
 import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { formatJson, printDryRun } from '../../lib/output.js'
+import { formatJson } from '../../lib/output.js'
 import { resolveFolderByRef } from './helpers.js'
 
 interface UpdateFolderOptions {

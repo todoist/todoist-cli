@@ -1,6 +1,6 @@
+import { printDryRun } from '@todoist/cli-core'
 import { completeTaskForever, getApi } from '../../lib/api/core.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { printDryRun } from '../../lib/output.js'
 import { resolveTaskRef } from '../../lib/refs.js'
 
 export async function completeTask(

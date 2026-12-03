@@ -1,7 +1,7 @@
+import { printDryRun } from '@todoist/cli-core'
 import { getApi } from '../../lib/api/core.js'
 import { CliError } from '../../lib/errors.js'
 import { openLocalFileAsBlob } from '../../lib/local-file.js'
-import { printDryRun } from '../../lib/output.js'
 import { resolveProjectRef } from '../../lib/refs.js'
 import { formatImportResult } from './helpers.js'
 

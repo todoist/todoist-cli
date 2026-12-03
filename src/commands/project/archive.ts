@@ -1,6 +1,6 @@
+import { printDryRun } from '@todoist/cli-core'
 import { getApi } from '../../lib/api/core.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { printDryRun } from '../../lib/output.js'
 import { resolveProjectRef } from '../../lib/refs.js'
 
 export async function archiveProject(ref: string, options: { dryRun?: boolean }): Promise<void> {

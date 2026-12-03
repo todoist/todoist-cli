@@ -1,7 +1,7 @@
+import { printDryRun } from '@todoist/cli-core'
 import { isPersonalProject } from '@todoist/sdk'
 import { getApi } from '../../lib/api/core.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { printDryRun } from '../../lib/output.js'
 import { ensurePersonalProjectCapacity } from '../../lib/project-limit.js'
 import { resolveProjectRef } from '../../lib/refs.js'
 

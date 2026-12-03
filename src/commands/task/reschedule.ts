@@ -1,7 +1,8 @@
+import { printDryRun } from '@todoist/cli-core'
 import { getApi, rescheduleTask as rescheduleTaskSync } from '../../lib/api/core.js'
 import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { dueTimezone, formatDue, formatJson, printDryRun } from '../../lib/output.js'
+import { dueTimezone, formatDue, formatJson } from '../../lib/output.js'
 import { resolveTaskRef } from '../../lib/refs.js'
 
 export async function rescheduleTask(

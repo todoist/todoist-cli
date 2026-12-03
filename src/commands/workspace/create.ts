@@ -1,9 +1,9 @@
+import { printDryRun } from '@todoist/cli-core'
 import type { AddWorkspaceArgs } from '@todoist/sdk'
 import chalk from 'chalk'
 import { getApi } from '../../lib/api/core.js'
 import { clearWorkspaceCache, fetchWorkspaces } from '../../lib/api/workspaces.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { printDryRun } from '../../lib/output.js'
 import { formatWorkspaceJson } from './helpers.js'
 
 export interface CreateWorkspaceOptions {

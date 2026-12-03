@@ -1,5 +1,5 @@
+import { printDryRun } from '@todoist/cli-core'
 import { markNotificationUnread } from '../../lib/api/notifications.js'
-import { printDryRun } from '../../lib/output.js'
 import { resolveNotification } from './helpers.js'
 
 export async function markUnread(idRef: string, options: { dryRun?: boolean } = {}): Promise<void> {

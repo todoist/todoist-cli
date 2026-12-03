@@ -1,9 +1,9 @@
+import { previewUnlessConfirmed, requireConfirmation } from '@todoist/cli-core'
 import type { AppWithUserCount, TodoistApi } from '@todoist/sdk'
 import chalk from 'chalk'
 import { getApi } from '../../lib/api/core.js'
-import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { formatJson, printDryRun, processJsonItem } from '../../lib/output.js'
+import { processJsonItem } from '../../lib/output.js'
 import { resolveAppRef } from '../../lib/refs.js'
 
 export type ResetAppCredentialOptions = {
@@ -42,44 +42,21 @@ export async function resetAppCredential(
     options: ResetAppCredentialOptions,
     spec: AppCredentialReset,
 ): Promise<void> {
-    // --json and --quiet are for scripts, which would capture a plain-text
-    // preview as if it were the result (or, under --quiet, the new value).
-    // A missing --yes is an error there rather than a silent no-op.
-    if ((options.json || isQuiet()) && !options.yes && !options.dryRun) {
-        throw new CliError(
-            'CONFIRMATION_REQUIRED',
-            `Pass --yes to execute ${spec.command}, or --dry-run to preview it.`,
-            [spec.warning],
-        )
-    }
+    const confirmation = { ...options, quiet: isQuiet() }
+    requireConfirmation(confirmation, { command: spec.command, hints: [spec.warning] })
 
     const api = await getApi()
     const app = await resolveAppRef(api, ref)
-    const preview = `Would reset the ${spec.credential} for: ${app.displayName} (id:${app.id})`
 
-    if (options.dryRun) {
-        if (options.json) {
-            console.log(
-                formatJson({
-                    status: 'preview',
-                    command: spec.command,
-                    messages: [preview, spec.warning],
-                }),
-            )
-            return
-        }
-        printDryRun(`reset ${spec.credential}`, {
-            App: app.displayName,
-            ID: app.id,
-            Warning: spec.warning,
+    if (
+        previewUnlessConfirmed(confirmation, {
+            command: spec.command,
+            action: `reset ${spec.credential}`,
+            summary: `Would reset the ${spec.credential} for: ${app.displayName} (id:${app.id})`,
+            notes: [spec.warning],
+            details: { App: app.displayName, ID: app.id, Warning: spec.warning },
         })
-        return
-    }
-
-    if (!options.yes) {
-        console.log(preview)
-        console.log(spec.warning)
-        console.log('Use --yes to confirm.')
+    ) {
         return
     }
 

@@ -1,10 +1,11 @@
+import { printDryRun } from '@todoist/cli-core'
 import { isWorkspaceProject, type WorkspaceRole } from '@todoist/sdk'
 import chalk from 'chalk'
 import { getApi } from '../../lib/api/core.js'
 import { shareProject as shareProjectSync } from '../../lib/api/projects-sync.js'
 import { CliError, type ErrorCode } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { formatJson, printDryRun } from '../../lib/output.js'
+import { formatJson } from '../../lib/output.js'
 import { resolveProjectRef } from '../../lib/refs.js'
 import { findUser } from '../workspace/helpers.js'
 

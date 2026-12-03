@@ -1,6 +1,7 @@
+import { printDryRun } from '@todoist/cli-core'
 import { getApi } from '../../lib/api/core.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { formatJson, printDryRun } from '../../lib/output.js'
+import { formatJson } from '../../lib/output.js'
 import { lenientIdRef } from '../../lib/refs.js'
 import { truncateForDisplay } from '../../lib/text.js'
 

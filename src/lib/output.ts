@@ -661,16 +661,6 @@ export function formatNextCursorNotice(nextCursor: string | null): string {
     return chalk.dim('... more items exist. Use --all to fetch everything.')
 }
 
-export function printDryRun(action: string, details: Record<string, string | undefined>): void {
-    console.log(chalk.yellow(`[dry-run] Would ${action}:`))
-    for (const [key, value] of Object.entries(details)) {
-        if (value !== undefined) {
-            console.log(`  ${key}: ${value}`)
-        }
-    }
-    console.log(chalk.dim('Run without --dry-run to execute.'))
-}
-
 const HEALTH_STATUS_COLORS: Record<HealthStatus, (s: string) => string> = {
     EXCELLENT: chalk.green,
     ON_TRACK: chalk.green,

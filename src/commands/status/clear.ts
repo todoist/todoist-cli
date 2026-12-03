@@ -1,8 +1,8 @@
+import { printDryRun } from '@todoist/cli-core'
 import { fetchUserStatus, writeUserStatus } from '../../lib/api/user-status.js'
 import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
 import type { DryRunOption } from '../../lib/options.js'
-import { printDryRun } from '../../lib/output.js'
 import { formatStatus } from '../../lib/status.js'
 
 export async function clearStatus(options: DryRunOption): Promise<void> {

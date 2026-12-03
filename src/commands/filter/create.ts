@@ -1,3 +1,4 @@
+import { printDryRun } from '@todoist/cli-core'
 import chalk from 'chalk'
 import {
     addFilter,
@@ -8,7 +9,7 @@ import {
 } from '../../lib/api/filters.js'
 import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { formatJson, printDryRun } from '../../lib/output.js'
+import { formatJson } from '../../lib/output.js'
 import {
     type ParsedViewFlags,
     parseViewOptionFlags,

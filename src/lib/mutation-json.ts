@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from 'node:util'
+import { requireConfirmation } from '@todoist/cli-core'
 import type { Command } from 'commander'
-import { CliError } from './errors.js'
 
 // These commands return no entity (or currently only print a confirmation).
 // Give them a stable JSON success envelope while keeping their normal output.
@@ -54,16 +54,13 @@ export function enableMutationJson(program: Command): void {
                     const options = command.optsWithGlobals()
                     const commandPath = ['td', ...path.slice(1)].join(' ')
                     const needsYes = command.options.some((option) => option.long === '--yes')
-                    const needsConfirmation =
+                    // `notification read` takes --yes only to mark every
+                    // notification read with --all; one by id needs none.
+                    if (
                         needsYes &&
-                        !options.yes &&
-                        !options.dryRun &&
                         (path.slice(1).join(' ') !== 'notification read' || options.all)
-                    if (needsConfirmation) {
-                        throw new CliError(
-                            'CONFIRMATION_REQUIRED',
-                            `Pass --yes to execute ${commandPath}, or --dry-run to preview it.`,
-                        )
+                    ) {
+                        requireConfirmation(options, { command: commandPath })
                     }
 
                     const originalLog = console.log

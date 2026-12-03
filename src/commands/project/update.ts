@@ -1,4 +1,4 @@
-import { readStdin } from '@todoist/cli-core'
+import { readStdin, printDryRun } from '@todoist/cli-core'
 import {
     isWorkspaceProject,
     type ColorKey,
@@ -9,7 +9,7 @@ import { getApi } from '../../lib/api/core.js'
 import { moveProjectParent } from '../../lib/api/projects-sync.js'
 import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { formatJson, printDryRun } from '../../lib/output.js'
+import { formatJson } from '../../lib/output.js'
 import { resolveProjectRef } from '../../lib/refs.js'
 import { resolveFolderByRef } from '../folder/helpers.js'
 import { isDescendantOf, loadPersonalProjects, resolvePersonalParent } from './helpers.js'

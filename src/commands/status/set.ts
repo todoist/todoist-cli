@@ -1,3 +1,4 @@
+import { printDryRun } from '@todoist/cli-core'
 import type { UserStatus, UserStatusArgs } from '@todoist/sdk'
 import type { Command } from 'commander'
 import { writeUserStatus } from '../../lib/api/user-status.js'
@@ -7,7 +8,7 @@ import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
 import type { DryRunOption, ViewOptions } from '../../lib/options.js'
-import { formatJson, printDryRun } from '../../lib/output.js'
+import { formatJson } from '../../lib/output.js'
 import { formatStatus } from '../../lib/status.js'
 
 const MAX_MESSAGE_LENGTH = 80

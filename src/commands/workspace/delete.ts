@@ -1,7 +1,7 @@
+import { printDryRun } from '@todoist/cli-core'
 import { getApi } from '../../lib/api/core.js'
 import { clearWorkspaceCache } from '../../lib/api/workspaces.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { printDryRun } from '../../lib/output.js'
 import { resolveWorkspaceRef } from '../../lib/refs.js'
 import { assertWorkspaceAdmin } from './helpers.js'
 

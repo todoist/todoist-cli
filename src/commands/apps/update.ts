@@ -1,10 +1,11 @@
 import { extname } from 'node:path'
+import { printDryRun } from '@todoist/cli-core'
 import { APP_CLIENT_TYPES } from '@todoist/sdk'
 import { getApi } from '../../lib/api/core.js'
 import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
 import { openLocalFileAsBlob } from '../../lib/local-file.js'
-import { formatJson, printDryRun, processJsonItem } from '../../lib/output.js'
+import { formatJson, processJsonItem } from '../../lib/output.js'
 import { resolveAppRef } from '../../lib/refs.js'
 import {
     APP_ICON_EXTENSIONS,

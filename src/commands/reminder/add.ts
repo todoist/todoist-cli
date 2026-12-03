@@ -1,3 +1,4 @@
+import { printDryRun } from '@todoist/cli-core'
 import chalk from 'chalk'
 import { getApi } from '../../lib/api/core.js'
 import {
@@ -8,7 +9,7 @@ import {
 import { formatDuration, parseDuration } from '../../lib/duration.js'
 import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { formatJson, printDryRun } from '../../lib/output.js'
+import { formatJson } from '../../lib/output.js'
 import { resolveTaskRef } from '../../lib/refs.js'
 import { formatUrgentBadge, parseDateTime } from './helpers.js'
 

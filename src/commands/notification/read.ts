@@ -1,3 +1,4 @@
+import { printDryRun } from '@todoist/cli-core'
 import {
     fetchNotifications,
     markAllNotificationsRead,
@@ -5,7 +6,6 @@ import {
 } from '../../lib/api/notifications.js'
 import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { printDryRun } from '../../lib/output.js'
 import { resolveNotification } from './helpers.js'
 
 interface ReadOptions {

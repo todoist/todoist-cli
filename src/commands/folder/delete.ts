@@ -1,6 +1,6 @@
+import { printDryRun } from '@todoist/cli-core'
 import { getApi } from '../../lib/api/core.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { printDryRun } from '../../lib/output.js'
 import { resolveFolderByRef } from './helpers.js'
 
 export async function deleteFolder(

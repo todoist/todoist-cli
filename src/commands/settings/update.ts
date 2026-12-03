@@ -1,6 +1,6 @@
+import { printDryRun } from '@todoist/cli-core'
 import { updateUserSettings } from '../../lib/api/user-settings.js'
 import { CliError } from '../../lib/errors.js'
-import { printDryRun } from '../../lib/output.js'
 import { parseBoolean, parseDateFormat, parseDay, parseTheme, parseTimeFormat } from './helpers.js'
 
 interface UpdateOptions {

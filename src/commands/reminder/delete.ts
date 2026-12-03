@@ -1,7 +1,7 @@
+import { printDryRun } from '@todoist/cli-core'
 import { deleteReminder as apiDeleteReminder, fetchReminders } from '../../lib/api/reminders.js'
 import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { printDryRun } from '../../lib/output.js'
 import { lenientIdRef } from '../../lib/refs.js'
 import { describeReminderTime } from './helpers.js'
 
