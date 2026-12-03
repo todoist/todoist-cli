@@ -80,8 +80,11 @@ export const CHECKED_WORKFLOWS = [
 /** Agent instructions outside .agents/. instructions.test.ts checks every reference in them. */
 export const AGENT_DOCS = new Set(['AGENTS.md', 'CODEBASE.md', 'docs/agents.md'])
 
-/** The test helpers the write-tests skill may name. instructions.test.ts reads their exports. */
-export const TEST_HELPERS_DIR = 'src/test-support/'
+/**
+ * The files and folders holding the test helpers the write-tests skill may name.
+ * instructions.test.ts reads their exports.
+ */
+export const TEST_HELPER_PATHS = ['src/test-support/']
 
 /** The kind of file, as far as local checks are concerned. */
 export type FileKind = 'docs' | 'unchecked' | 'code'

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { readJson } from './state.ts'
-import { AGENT_DOCS, TEST_HELPERS_DIR } from './tree.ts'
+import { AGENT_DOCS, TEST_HELPER_PATHS } from './tree.ts'
 import type { Step } from './verify.ts'
 
 const bin = (tool: string) => `node_modules/.bin/${tool}`
@@ -46,7 +46,7 @@ export const VERIFY_STEPS: Step[] = [
             '.agents/',
             'vitest.agents.config.ts',
             ...AGENT_DOCS,
-            TEST_HELPERS_DIR,
+            ...TEST_HELPER_PATHS,
             '.github/workflows/',
             'package.json',
             'package-lock.json',
