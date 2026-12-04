@@ -190,7 +190,7 @@ const commands: Record<string, [string, () => Promise<(p: Command) => void>, str
         async () => (await import('./commands/skill/index.js')).registerSkillCommand,
     ],
     template: [
-        'Manage project templates (export, import, create)',
+        'Manage templates',
         async () => (await import('./commands/template/index.js')).registerTemplateCommand,
     ],
     completion: [

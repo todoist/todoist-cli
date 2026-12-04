@@ -155,6 +155,8 @@ describe('project import', () => {
             [['Work', '--from-template', 'x', '--file-name', 'a.csv'], 'INVALID_OPTIONS'],
             [['Work', '--from-csv', '/tmp/a.csv', '--locale', 'fr'], 'INVALID_OPTIONS'],
             [['Work', '--project', 'Home', '--from-template', 'x'], 'CONFLICTING_OPTIONS'],
+            [['Work', '--from-csv', ''], 'INVALID_OPTIONS'],
+            [['Work', '--from-template', ' '], 'INVALID_OPTIONS'],
         ])('rejects %j with %s and imports nothing', async (args, code) => {
             await expect(run(...args)).rejects.toMatchObject({ code })
             expect(mockApi.importCsvIntoProject).not.toHaveBeenCalled()

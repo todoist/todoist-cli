@@ -371,7 +371,7 @@ td hc view https://www.todoist.com/help/articles/introduction-to-filters-V98wIH
 td template export-url "Roadmap"
 \`\`\`
 
-Commands that read or change a project live under \`td project\`: \`export\` (CSV), \`import --from-csv\`/\`--from-template\` into an existing project, and \`create --from-csv\`/\`--from-template\` for a new one. Templates are gallery slugs (\`product-launch\`) or saved \`UT_\` IDs. With a \`--from-…\` option, \`td project create\` only takes \`--name\` (required with \`--from-csv\`), \`--workspace\`, \`--file-name\` (CSV only), and \`--locale\` and \`--folder\` (template only; \`--folder\` needs \`--workspace\`); set the color, parent and the rest afterwards with \`td project update\`. The old \`td template export-file\`, \`import-file\`, \`import-id\` and \`create --file\` still work for one release, with a deprecation warning on stderr.
+Commands that read or change a project live under \`td project\`: \`export\` (CSV), \`import --from-csv\`/\`--from-template\` into an existing project, and \`create --from-csv\`/\`--from-template\` for a new one. Templates are gallery slugs (\`product-launch\`) or saved \`UT_\` IDs. With a \`--from-…\` option, \`td project create\` only takes \`--name\` (required with \`--from-csv\`), \`--workspace\`, \`--file-name\` (CSV only), and \`--locale\` and \`--folder\` (template only; \`--folder\` needs \`--workspace\`), plus the usual \`--json\` and \`--dry-run\`; set the color, parent and the rest afterwards with \`td project update\`. The old \`td template export-file\`, \`import-file\`, \`import-id\` and \`create --file\` still work for one release, with a deprecation warning on stderr.
 
 ### Backups
 \`\`\`bash
