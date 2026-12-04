@@ -2,9 +2,8 @@ import { printDryRun } from '@todoist/cli-core'
 import { type ColorKey, colors, isWorkspaceProject } from '@todoist/sdk'
 import { getApi } from '../../lib/api/core.js'
 import { CliError } from '../../lib/errors.js'
-import { isQuiet } from '../../lib/global-args.js'
 import { resolveProjectRef } from '../../lib/refs.js'
-import { printSavedTemplate } from '../template/helpers.js'
+import { printSavedTemplateResult } from '../template/helpers.js'
 
 export interface SaveAsTemplateOptions {
     project?: string
@@ -61,15 +60,5 @@ export async function saveProjectAsTemplate(
         forWorkspace: options.forWorkspace,
     })
 
-    if (options.json) {
-        console.log(JSON.stringify(template, null, 2))
-        return
-    }
-
-    if (isQuiet()) {
-        console.log(template.id)
-        return
-    }
-
-    printSavedTemplate(template)
+    printSavedTemplateResult(template, options)
 }

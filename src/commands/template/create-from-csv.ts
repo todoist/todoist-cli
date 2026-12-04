@@ -1,9 +1,8 @@
+import { printDryRun } from '@todoist/cli-core'
 import type { ColorKey } from '@todoist/sdk'
 import { getApi } from '../../lib/api/core.js'
-import { isQuiet } from '../../lib/global-args.js'
 import { openLocalFileAsBlob } from '../../lib/local-file.js'
-import { printDryRun } from '../../lib/output.js'
-import { printSavedTemplate } from './helpers.js'
+import { printSavedTemplateResult } from './helpers.js'
 
 export interface CreateTemplateFromCsvOptions {
     name: string
@@ -39,15 +38,5 @@ export async function createTemplateFromCsv(options: CreateTemplateFromCsvOption
         color,
     })
 
-    if (options.json) {
-        console.log(JSON.stringify(template, null, 2))
-        return
-    }
-
-    if (isQuiet()) {
-        console.log(template.id)
-        return
-    }
-
-    printSavedTemplate(template)
+    printSavedTemplateResult(template, options)
 }
