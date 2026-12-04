@@ -1,8 +1,8 @@
+import { printDryRun } from '@todoist/cli-core'
 import { type ColorKey, colors, isWorkspaceProject } from '@todoist/sdk'
 import { getApi } from '../../lib/api/core.js'
 import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { printDryRun } from '../../lib/output.js'
 import { resolveProjectRef } from '../../lib/refs.js'
 import { printSavedTemplate } from '../template/helpers.js'
 
@@ -16,7 +16,8 @@ export interface SaveAsTemplateOptions {
     dryRun?: boolean
 }
 
-const TEMPLATE_COLOR_KEYS: readonly string[] = colors.map((c) => c.key)
+/** The colors a template takes: the named colors, not a project's custom ones. */
+export const TEMPLATE_COLOR_KEYS: readonly string[] = colors.map((c) => c.key)
 
 export async function saveProjectAsTemplate(
     projectRef: string,

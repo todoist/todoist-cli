@@ -1,25 +1,15 @@
-import { captureConsole, createTestProgram } from '@todoist/cli-core/testing'
+import { captureConsole, captureStream, createTestProgram } from '@todoist/cli-core/testing'
 import type { Template } from '@todoist/sdk'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../lib/api/core.js', () => ({
     getApi: vi.fn(),
 }))
-vi.mock('../../lib/refs.js', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('../../lib/refs.js')>()
-    return {
-        ...actual,
-        resolveProjectRef: vi.fn(),
-    }
-})
-
-import { resolveProjectRef } from '../../lib/refs.js'
+import { resetGlobalArgs } from '../../lib/global-args.js'
 import { setupApiMock } from '../../test-support/api-mock.js'
 import { fixtures } from '../../test-support/fixtures.js'
 import { type MockApi } from '../../test-support/mock-api.js'
 import { registerProjectCommand } from './index.js'
-
-const mockResolveProjectRef = vi.mocked(resolveProjectRef)
 
 const saved = {
     id: 'UT_abc',
@@ -40,13 +30,22 @@ function run(...args: string[]) {
 
 describe('project save-as-template', () => {
     let mockApi: MockApi
+
+    function givenProjects(
+        ...projects: (typeof fixtures.projects)[keyof typeof fixtures.projects][]
+    ) {
+        mockApi.getProjects.mockResolvedValue({
+            results: [fixtures.projects.inbox, ...projects],
+            nextCursor: null,
+        })
+    }
     let consoleSpy: ReturnType<typeof vi.spyOn>
 
     beforeEach(() => {
         vi.clearAllMocks()
         mockApi = setupApiMock()
         consoleSpy = captureConsole()
-        mockResolveProjectRef.mockResolvedValue(fixtures.projects.work)
+        givenProjects(fixtures.projects.work, fixtures.projects.workspaceProject)
         mockApi.saveProjectAsTemplate.mockResolvedValue(saved)
     })
 
@@ -74,7 +73,7 @@ describe('project save-as-template', () => {
     })
 
     it('falls back to charcoal when the project color is not a template color', async () => {
-        mockResolveProjectRef.mockResolvedValue({ ...fixtures.projects.work, color: 'not_a_color' })
+        givenProjects({ ...fixtures.projects.work, color: 'not_a_color' })
 
         await run('Work', '--description', 'x')
 
@@ -94,13 +93,15 @@ describe('project save-as-template', () => {
     })
 
     it("saves a workspace project's template to its workspace with --for-workspace", async () => {
-        mockResolveProjectRef.mockResolvedValue(fixtures.projects.workspaceProject)
         mockApi.saveProjectAsTemplate.mockResolvedValue({ ...saved, workspaceId: 'ws-1' })
 
-        await run('Team', '--description', 'x', '--for-workspace')
+        await run(fixtures.projects.workspaceProject.name, '--description', 'x', '--for-workspace')
 
         expect(mockApi.saveProjectAsTemplate).toHaveBeenCalledWith(
-            expect.objectContaining({ forWorkspace: true }),
+            expect.objectContaining({
+                projectId: fixtures.projects.workspaceProject.id,
+                forWorkspace: true,
+            }),
         )
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Workspace template'))
     })
@@ -119,9 +120,55 @@ describe('project save-as-template', () => {
     })
 
     it('previews with --dry-run without saving', async () => {
-        await run('Work', '--description', 'x', '--dry-run')
+        await run('Work', '--name', 'Sprint', '--description', 'x', '--dry-run')
 
-        expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('[dry-run]'))
+        const output = consoleSpy.mock.calls.map((call: unknown[]) => call.join(' ')).join('\n')
+        expect(output).toContain('[dry-run]')
+        expect(output).toContain('Project: Work')
+        expect(output).toContain('Name: Sprint')
+        expect(output).toContain(`Color: ${fixtures.projects.work.color}`)
         expect(mockApi.saveProjectAsTemplate).not.toHaveBeenCalled()
+    })
+
+    it('accepts --project', async () => {
+        await run('--project', 'Work', '--description', 'x')
+
+        expect(mockApi.saveProjectAsTemplate).toHaveBeenCalledWith(
+            expect.objectContaining({ projectId: fixtures.projects.work.id }),
+        )
+    })
+
+    it('rejects a project given both as argument and --project', async () => {
+        await expect(run('Work', '--project', 'Home', '--description', 'x')).rejects.toMatchObject({
+            code: 'CONFLICTING_OPTIONS',
+        })
+        expect(mockApi.saveProjectAsTemplate).not.toHaveBeenCalled()
+    })
+
+    it('shows the usage without a project', async () => {
+        captureStream('stderr')
+
+        await expect(run('--description', 'x')).rejects.toMatchObject({
+            code: 'commander.help',
+        })
+        expect(mockApi.saveProjectAsTemplate).not.toHaveBeenCalled()
+    })
+
+    describe('--quiet', () => {
+        const originalArgv = process.argv
+
+        afterEach(() => {
+            process.argv = originalArgv
+            resetGlobalArgs()
+        })
+
+        it('prints only the template ID', async () => {
+            process.argv = ['node', 'td', '--quiet', 'project', 'save-as-template']
+            resetGlobalArgs()
+
+            await run('Work', '--description', 'x')
+
+            expect(consoleSpy.mock.calls).toEqual([['UT_abc']])
+        })
     })
 })
