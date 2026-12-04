@@ -1,7 +1,7 @@
 import type { TemplateContent } from '@todoist/sdk'
 import chalk from 'chalk'
 import { getApi } from '../../lib/api/core.js'
-import { formatJson } from '../../lib/output.js'
+import { formatJson, processJsonItem } from '../../lib/output.js'
 import { describeTemplateSource } from './helpers.js'
 
 export interface ViewTemplateOptions {
@@ -19,7 +19,7 @@ export async function viewTemplate(id: string, options: ViewTemplateOptions): Pr
     ])
 
     if (options.json) {
-        const base = JSON.parse(formatJson(template, 'template', options.full)) as object
+        const base = processJsonItem(template, 'template', options.full)
         console.log(formatJson(content ? { ...base, content: content.content } : base))
         return
     }
@@ -38,11 +38,20 @@ export async function viewTemplate(id: string, options: ViewTemplateOptions): Pr
 }
 
 function printContent(content: TemplateContent): void {
-    const tasksIn = (sectionId: string | null) =>
-        content.tasks.filter((task) => (task.sectionId ?? null) === sectionId && !task.parentId)
-    const subtasksOf = (taskId: string) => content.tasks.filter((task) => task.parentId === taskId)
+    // Group once, so printing stays linear in the number of tasks.
+    const topLevelBySection = new Map<string | null, ContentTask[]>()
+    const childrenOf = new Map<string, ContentTask[]>()
+    for (const task of content.tasks) {
+        if (task.parentId) {
+            addTo(childrenOf, task.parentId, task)
+        } else {
+            addTo(topLevelBySection, task.sectionId ?? null, task)
+        }
+    }
+    const tasksIn = (sectionId: string | null) => topLevelBySection.get(sectionId) ?? []
+    const subtasksOf = (taskId: string) => childrenOf.get(taskId) ?? []
 
-    const printTask = (task: TemplateContent['tasks'][number], depth: number) => {
+    const printTask = (task: ContentTask, depth: number) => {
         console.log(`${'  '.repeat(depth)}- ${task.content}`)
         for (const child of subtasksOf(task.id)) printTask(child, depth + 1)
     }
@@ -57,5 +66,16 @@ function printContent(content: TemplateContent): void {
     })
     if (content.tasks.length === 0) {
         console.log(chalk.dim('(no tasks)'))
+    }
+}
+
+type ContentTask = TemplateContent['tasks'][number]
+
+function addTo<K>(map: Map<K, ContentTask[]>, key: K, task: ContentTask): void {
+    const group = map.get(key)
+    if (group) {
+        group.push(task)
+    } else {
+        map.set(key, [task])
     }
 }

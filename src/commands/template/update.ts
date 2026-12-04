@@ -1,11 +1,10 @@
 import type { ColorKey, TemplateContent, UpdateTemplateArgs } from '@todoist/sdk'
 import { getApi } from '../../lib/api/core.js'
 import { CliError } from '../../lib/errors.js'
-import { isQuiet } from '../../lib/global-args.js'
 import { readLocalTextFile } from '../../lib/local-file.js'
 import { printDryRun } from '../../lib/output.js'
 import { resolveProjectRef, resolveWorkspaceRef } from '../../lib/refs.js'
-import { printSavedTemplate } from './helpers.js'
+import { printSavedTemplateResult } from './helpers.js'
 
 export interface UpdateTemplateOptions {
     name?: string
@@ -16,6 +15,7 @@ export interface UpdateTemplateOptions {
     fromProject?: string
     contentFile?: string
     json?: boolean
+    full?: boolean
     dryRun?: boolean
 }
 
@@ -75,17 +75,7 @@ export async function updateTemplate(id: string, options: UpdateTemplateOptions)
     }
     const template = await api.updateTemplate(id, args)
 
-    if (options.json) {
-        console.log(JSON.stringify(template, null, 2))
-        return
-    }
-
-    if (isQuiet()) {
-        console.log(template.id)
-        return
-    }
-
-    printSavedTemplate(template, 'Updated template')
+    printSavedTemplateResult(template, { ...options, label: 'Updated template' })
 }
 
 /**
@@ -109,6 +99,7 @@ async function readContentFile(file: string): Promise<TemplateContent> {
     if (
         !content ||
         typeof content !== 'object' ||
+        !Array.isArray((content as Partial<TemplateContent>).projects) ||
         !Array.isArray((content as Partial<TemplateContent>).tasks) ||
         !Array.isArray((content as Partial<TemplateContent>).sections)
     ) {

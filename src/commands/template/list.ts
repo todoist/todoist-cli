@@ -78,7 +78,7 @@ export async function listTemplates(options: ListTemplatesOptions): Promise<void
 
     for (const template of templates) {
         console.log(
-            `${chalk.dim(template.id)}  ${template.name}  ${chalk.dim(`(${describeTemplateSource(template)})`)}`,
+            `${template.name} ${chalk.dim(`(id:${template.id})`)} ${chalk.dim(`(${describeTemplateSource(template)})`)}`,
         )
     }
     console.log(formatNextCursorFooter(nextCursor))

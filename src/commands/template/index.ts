@@ -76,6 +76,7 @@ To use a template, see:
             'Replace the content with JSON from `td template view <id> --content --json`',
         )
         .option('--json', 'Output the updated template as JSON')
+        .option('--full', 'Include all fields in JSON output')
         .option('--dry-run', 'Preview what would happen without executing')
         .addHelpText(
             'after',
