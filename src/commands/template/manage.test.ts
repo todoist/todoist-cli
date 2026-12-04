@@ -62,7 +62,7 @@ function run(...args: string[]) {
     ])
 }
 
-describe('template list, view and update', () => {
+describe('template list, view, update and delete', () => {
     let mockApi: MockApi
     let consoleSpy: ReturnType<typeof vi.spyOn>
 
@@ -342,6 +342,45 @@ describe('template list, view and update', () => {
 
             expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('[dry-run]'))
             expect(mockApi.updateTemplate).not.toHaveBeenCalled()
+        })
+    })
+    describe('delete', () => {
+        const output = () => consoleSpy.mock.calls.map((c: unknown[]) => c.join(' ')).join('\n')
+
+        beforeEach(() => {
+            mockApi.getTemplate.mockResolvedValue(template({ id: 'UT_1', name: 'Onboarding' }))
+        })
+
+        it('shows what it would delete and deletes nothing without --yes', async () => {
+            await run('delete', 'UT_1')
+
+            expect(mockApi.getTemplate).toHaveBeenCalledWith('UT_1')
+            expect(mockApi.deleteTemplate).not.toHaveBeenCalled()
+            expect(output()).toContain('Would delete: Onboarding')
+            expect(output()).toContain('Use --yes to confirm.')
+        })
+
+        it('deletes the template with --yes', async () => {
+            await run('delete', 'UT_1', '--yes')
+
+            expect(mockApi.deleteTemplate).toHaveBeenCalledWith('UT_1')
+            expect(output()).toContain('Deleted: Onboarding (id:UT_1)')
+        })
+
+        it('deletes nothing with --dry-run', async () => {
+            await run('delete', 'UT_1', '--yes', '--dry-run')
+
+            expect(mockApi.deleteTemplate).not.toHaveBeenCalled()
+            expect(output()).toContain('[dry-run] Would delete template:')
+        })
+
+        it('refuses a gallery template before calling the API', async () => {
+            await expect(run('delete', 'product-launch', '--yes')).rejects.toThrow(
+                'Only saved templates (UT_ IDs) can be deleted',
+            )
+
+            expect(mockApi.getTemplate).not.toHaveBeenCalled()
+            expect(mockApi.deleteTemplate).not.toHaveBeenCalled()
         })
     })
 })
