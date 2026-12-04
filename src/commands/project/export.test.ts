@@ -6,21 +6,10 @@ vi.mock('node:fs')
 vi.mock('../../lib/api/core.js', () => ({
     getApi: vi.fn(),
 }))
-vi.mock('../../lib/refs.js', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('../../lib/refs.js')>()
-    return {
-        ...actual,
-        resolveProjectRef: vi.fn(),
-    }
-})
-
-import { resolveProjectRef } from '../../lib/refs.js'
 import { setupApiMock } from '../../test-support/api-mock.js'
 import { fixtures } from '../../test-support/fixtures.js'
 import { type MockApi } from '../../test-support/mock-api.js'
 import { registerProjectCommand } from './index.js'
-
-const mockResolveProjectRef = vi.mocked(resolveProjectRef)
 
 function createProgram() {
     return createTestProgram(registerProjectCommand)
@@ -34,7 +23,10 @@ describe('project export', () => {
         vi.clearAllMocks()
         mockApi = setupApiMock()
         consoleSpy = captureConsole()
-        mockResolveProjectRef.mockResolvedValue(fixtures.projects.work)
+        mockApi.getProjects.mockResolvedValue({
+            results: [fixtures.projects.inbox, fixtures.projects.work],
+            nextCursor: null,
+        })
     })
 
     it('writes the CSV to stdout', async () => {
@@ -43,7 +35,6 @@ describe('project export', () => {
 
         await createProgram().parseAsync(['node', 'td', 'project', 'export', 'Work'])
 
-        expect(mockResolveProjectRef).toHaveBeenCalledWith(mockApi, 'Work')
         expect(mockApi.exportProjectAsCsv).toHaveBeenCalledWith({
             projectId: fixtures.projects.work.id,
             useRelativeDates: undefined,
@@ -107,7 +98,10 @@ describe('project export', () => {
 
         await createProgram().parseAsync(['node', 'td', 'project', 'export', '--project', 'Work'])
 
-        expect(mockResolveProjectRef).toHaveBeenCalledWith(mockApi, 'Work')
+        expect(mockApi.exportProjectAsCsv).toHaveBeenCalledWith({
+            projectId: fixtures.projects.work.id,
+            useRelativeDates: undefined,
+        })
     })
 
     it('rejects a project given both as argument and --project', async () => {
