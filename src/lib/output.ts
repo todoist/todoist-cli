@@ -1,5 +1,5 @@
 import { formatJson as formatJsonCore, formatNdjson as formatNdjsonCore } from '@todoist/cli-core'
-import type { HealthStatus, Task } from '@todoist/sdk'
+import type { HealthStatus, ImportTemplateResponse, Task } from '@todoist/sdk'
 import chalk from 'chalk'
 import type { Project } from './api/core.js'
 import type { ChildrenResult, ProjectChild, TaskChild } from './children.js'
@@ -700,4 +700,20 @@ export function formatFileSize(bytes: number): string {
     if (bytes < 1024) return `${bytes} B`
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/**
+ * Prints what an import created: the counts per entity type, or `emptyMessage`
+ * when it created nothing, then the template type.
+ */
+export function formatImportResult(result: ImportTemplateResponse, emptyMessage: string): void {
+    const counts = [
+        result.tasks.length > 0 ? `${result.tasks.length} tasks` : null,
+        result.sections.length > 0 ? `${result.sections.length} sections` : null,
+        result.projects.length > 0 ? `${result.projects.length} projects` : null,
+        result.comments.length > 0 ? `${result.comments.length} comments` : null,
+    ].filter(Boolean)
+
+    console.log(counts.length > 0 ? `Imported: ${counts.join(', ')}` : emptyMessage)
+    console.log(chalk.dim(`Type: ${result.templateType}`))
 }

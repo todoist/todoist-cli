@@ -3,8 +3,8 @@ import chalk from 'chalk'
 import { getApi } from '../../lib/api/core.js'
 import { CliError } from '../../lib/errors.js'
 import { openLocalFileAsBlob } from '../../lib/local-file.js'
+import { formatImportResult } from '../../lib/output.js'
 import { resolveWorkspaceRef } from '../../lib/refs.js'
-import { formatImportResult } from '../project/import.js'
 
 export interface CreateFromTemplateOptions {
     name: string
@@ -61,5 +61,5 @@ export async function createFromTemplate(options: CreateFromTemplateOptions): Pr
 
     console.log(`Created project: ${options.name}`)
     console.log(chalk.dim(`ID: ${result.projectId}`))
-    formatImportResult(result)
+    formatImportResult(result, 'Template imported (no entities created)')
 }
