@@ -1,4 +1,3 @@
-import { colors } from '@todoist/sdk'
 import { Command, Option } from 'commander'
 import { withCaseInsensitiveChoices } from '../../lib/completion.js'
 import { CURSOR_DESCRIPTION } from '../../lib/constants.js'
@@ -25,7 +24,11 @@ import { moveProject } from './move.js'
 import { showPermissions } from './permissions.js'
 import { showProjectProgress } from './progress.js'
 import { reorderProject } from './reorder.js'
-import { saveProjectAsTemplate, type SaveAsTemplateOptions } from './save-as-template.js'
+import {
+    saveProjectAsTemplate,
+    TEMPLATE_COLOR_KEYS,
+    type SaveAsTemplateOptions,
+} from './save-as-template.js'
 import { shareProject } from './share.js'
 import { unarchiveProject } from './unarchive.js'
 import { updateProject } from './update.js'
@@ -268,7 +271,7 @@ Examples:
         .addOption(
             withCaseInsensitiveChoices(
                 new Option('--color <color>', "Template color (default: the project's color)"),
-                colors.map((c) => c.key),
+                [...TEMPLATE_COLOR_KEYS],
             ),
         )
         .option(

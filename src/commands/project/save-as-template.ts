@@ -16,7 +16,8 @@ export interface SaveAsTemplateOptions {
     dryRun?: boolean
 }
 
-const TEMPLATE_COLOR_KEYS: readonly string[] = colors.map((c) => c.key)
+/** The colors a template takes: the named colors, not a project's custom ones. */
+export const TEMPLATE_COLOR_KEYS: readonly string[] = colors.map((c) => c.key)
 
 export async function saveProjectAsTemplate(
     projectRef: string,
