@@ -88,6 +88,13 @@ describe('permissions', () => {
         expect(isMutatingApiMethod('sync')).toBe(false)
     })
 
+    it('lets a read-only login list and view templates, but not update them', () => {
+        expect(isMutatingApiMethod('getTemplates')).toBe(false)
+        expect(isMutatingApiMethod('getTemplate')).toBe(false)
+        expect(isMutatingApiMethod('getTemplateContent')).toBe(false)
+        expect(isMutatingApiMethod('updateTemplate')).toBe(true)
+    })
+
     it('treats billing read methods as non-mutating', () => {
         // getSubscriptionInfo is a POST but read-only — it must be on the
         // allowlist so the proxy never routes it through ensureWriteAllowed and

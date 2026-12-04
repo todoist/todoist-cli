@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { captureConsole, createTestProgram } from '@todoist/cli-core/testing'
+import { captureConsole, captureStream, createTestProgram } from '@todoist/cli-core/testing'
 import type { Template, TemplateContentResponse } from '@todoist/sdk'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -10,16 +10,12 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 vi.mock('../../lib/api/core.js', () => ({
     getApi: vi.fn(),
 }))
-vi.mock('../../lib/refs.js', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('../../lib/refs.js')>()
-    return {
-        ...actual,
-        resolveProjectRef: vi.fn(),
-        resolveWorkspaceRef: vi.fn(),
-    }
-})
+vi.mock('../../lib/api/workspaces.js', () => ({
+    fetchWorkspaces: vi.fn(),
+    fetchWorkspaceFolders: vi.fn(),
+}))
 
-import { resolveProjectRef, resolveWorkspaceRef } from '../../lib/refs.js'
+import { fetchWorkspaces, type Workspace } from '../../lib/api/workspaces.js'
 import { setupApiMock } from '../../test-support/api-mock.js'
 import { fixtures } from '../../test-support/fixtures.js'
 import { type MockApi } from '../../test-support/mock-api.js'
@@ -117,6 +113,44 @@ describe('template list, view and update', () => {
             )
         })
 
+        it('leads each line with the name, then the ID', async () => {
+            await run('list')
+
+            expect(String(consoleSpy.mock.calls[0][0])).toMatch(
+                /^Onboarding .*\(id:UT_1\).*\(personal\)/,
+            )
+        })
+
+        it('passes --category and --locale', async () => {
+            await run('list', '--category', 'work', '--locale', 'fr')
+
+            expect(mockApi.getTemplates).toHaveBeenCalledWith(
+                expect.objectContaining({ categoryId: 'work', locale: 'fr' }),
+            )
+        })
+
+        it('prints one JSON object per line with --ndjson', async () => {
+            await run('list', '--ndjson')
+
+            const lines = String(consoleSpy.mock.calls[0][0]).split('\n').filter(Boolean)
+            expect(lines.map((line) => JSON.parse(line).id)).toEqual([
+                'UT_1',
+                'UT_2',
+                'product-launch',
+            ])
+        })
+
+        it('prints only the IDs with --ids-only', async () => {
+            const stdoutSpy = captureStream()
+
+            await run('list', '--ids-only')
+
+            const output = [...consoleSpy.mock.calls, ...stdoutSpy.mock.calls]
+                .map((call: unknown[]) => String(call[0]))
+                .join('\n')
+            expect(output.split('\n').filter(Boolean)).toEqual(['UT_1', 'UT_2', 'product-launch'])
+        })
+
         it.each([
             ['personal', 'user'],
             ['workspace', 'workspace'],
@@ -187,11 +221,14 @@ describe('template list, view and update', () => {
     describe('update', () => {
         beforeEach(() => {
             mockApi.updateTemplate.mockResolvedValue(template({ name: 'Onboarding v2' }))
-            vi.mocked(resolveWorkspaceRef).mockResolvedValue({
-                id: 'ws-1',
-                name: 'Acme',
-            } as Awaited<ReturnType<typeof resolveWorkspaceRef>>)
-            vi.mocked(resolveProjectRef).mockResolvedValue(fixtures.projects.work)
+            vi.mocked(fetchWorkspaces).mockResolvedValue([
+                { id: 'ws-2', name: 'Globex' },
+                { id: 'ws-1', name: 'Acme' },
+            ] as Workspace[])
+            mockApi.getProjects.mockResolvedValue({
+                results: [fixtures.projects.inbox, fixtures.projects.work],
+                nextCursor: null,
+            })
         })
 
         it('sends only the fields given', async () => {
@@ -271,6 +308,32 @@ describe('template list, view and update', () => {
             ],
         ])('rejects %j with %s', async (args, code) => {
             await expect(run(...args)).rejects.toMatchObject({ code })
+            expect(mockApi.updateTemplate).not.toHaveBeenCalled()
+        })
+
+        it('outputs the essential fields with --json, like view', async () => {
+            await run('update', 'UT_1', '--name', 'Onboarding v2', '--json')
+
+            expect(consoleSpy).toHaveBeenCalledTimes(1)
+            const parsed = JSON.parse(consoleSpy.mock.calls[0][0] as string)
+            expect(parsed).toMatchObject({ id: 'UT_1', name: 'Onboarding v2' })
+            expect(parsed).not.toHaveProperty('coverImage')
+        })
+
+        it('outputs every field with --json --full', async () => {
+            await run('update', 'UT_1', '--name', 'Onboarding v2', '--json', '--full')
+
+            const parsed = JSON.parse(consoleSpy.mock.calls[0][0] as string)
+            expect(parsed.coverImage).toBe('https://example.com/cover.png')
+        })
+
+        it('rejects content without its project settings', async () => {
+            const { projects: _projects, ...withoutProjects } = content.content
+            vi.mocked(readFile).mockResolvedValue(JSON.stringify(withoutProjects))
+
+            await expect(
+                run('update', 'UT_1', '--content-file', '/tmp/onboarding.json'),
+            ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
             expect(mockApi.updateTemplate).not.toHaveBeenCalled()
         })
 
