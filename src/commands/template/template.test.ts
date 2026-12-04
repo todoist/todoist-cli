@@ -44,6 +44,10 @@ describe('template', () => {
         mockApi = setupApiMock()
         consoleSpy = captureConsole()
         mockResolveProjectRef.mockResolvedValue(fixtures.projects.work)
+        vi.mocked(open).mockResolvedValue({ close: vi.fn() } as unknown as Awaited<
+            ReturnType<typeof open>
+        >)
+        vi.mocked(fs.openAsBlob).mockResolvedValue(new Blob([Buffer.from('csv content')]))
     })
 
     describe('export-file (deprecated)', () => {
@@ -122,13 +126,6 @@ describe('template', () => {
     })
 
     describe('create', () => {
-        beforeEach(() => {
-            vi.mocked(open).mockResolvedValue({ close: vi.fn() } as unknown as Awaited<
-                ReturnType<typeof open>
-            >)
-            vi.mocked(fs.openAsBlob).mockResolvedValue(new Blob([Buffer.from('template content')]))
-        })
-
         it('creates project from template file', async () => {
             const program = createProgram()
             mockApi.addProjectFromCsv.mockResolvedValue({
@@ -159,7 +156,7 @@ describe('template', () => {
                 workspaceId: undefined,
             })
             expect(createArg.file).toBeInstanceOf(Blob)
-            expect(await (createArg.file as Blob).text()).toBe('template content')
+            expect(await (createArg.file as Blob).text()).toBe('csv content')
             expect(consoleSpy).toHaveBeenCalledWith(
                 expect.stringContaining('Created project: My Project'),
             )
@@ -359,10 +356,6 @@ describe('template', () => {
         } as unknown as Template
 
         beforeEach(() => {
-            vi.mocked(open).mockResolvedValue({ close: vi.fn() } as unknown as Awaited<
-                ReturnType<typeof open>
-            >)
-            vi.mocked(fs.openAsBlob).mockResolvedValue(new Blob([Buffer.from('csv content')]))
             mockApi.addTemplate.mockResolvedValue(saved)
         })
 
@@ -457,10 +450,6 @@ describe('template', () => {
         let stderrSpy: ReturnType<typeof vi.spyOn>
 
         beforeEach(() => {
-            vi.mocked(open).mockResolvedValue({ close: vi.fn() } as unknown as Awaited<
-                ReturnType<typeof open>
-            >)
-            vi.mocked(fs.openAsBlob).mockResolvedValue(new Blob([Buffer.from('csv content')]))
             stderrSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
         })
 

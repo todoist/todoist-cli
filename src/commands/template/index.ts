@@ -85,7 +85,7 @@ To use a template, see:
             'after',
             `
 Each run saves a new template. Templates can't be deleted from the CLI yet.
-To save a project as a template, use: td project save-as-template <project>
+To save a project as a template, use: td project save-as-template <project> --description "..."
 
 Examples:
   td template create --name "Onboarding" --from-csv onboarding.csv --description "Steps for a new hire"`,
@@ -107,7 +107,7 @@ Examples:
             }
             if (options.fromCsv === undefined) {
                 throw new CliError('INVALID_OPTIONS', 'Specify the CSV file: --from-csv <path>', [
-                    'To save a project as a template: td project save-as-template <project>',
+                    'To save a project as a template: td project save-as-template <project> --description "..."',
                 ])
             }
             if (options.workspace !== undefined) {
