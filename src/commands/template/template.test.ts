@@ -50,7 +50,7 @@ describe('template', () => {
             const program = createProgram()
             mockApi.exportProjectAsCsv.mockResolvedValue('task,priority\nBuy milk,4')
             const stdoutSpy = captureStream()
-            const stderrSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+            const stderrSpy = captureConsole('error')
 
             await program.parseAsync(['node', 'td', 'template', 'export-file', 'Work'])
 
