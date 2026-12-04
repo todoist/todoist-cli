@@ -22,13 +22,7 @@ export function registerTemplateCommand(program: Command): void {
         .option('--json', 'Output as JSON')
         .action((projectArg: string | undefined, options: ExportOptions) => {
             warnDeprecated('td template export-file', 'td project export')
-            if (projectArg && options.project) {
-                throw new CliError(
-                    'CONFLICTING_OPTIONS',
-                    'Cannot specify project both as argument and --project flag',
-                )
-            }
-            const ref = projectArg || options.project
+            const ref = projectRefFrom(projectArg, options.project)
             if (!ref) {
                 failWithUsage(exportFileCmd)
                 return

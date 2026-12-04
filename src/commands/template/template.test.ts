@@ -154,6 +154,31 @@ describe('template', () => {
             )
         })
 
+        it('says the template was imported when the file creates no tasks or sections', async () => {
+            mockApi.addProjectFromCsv.mockResolvedValue({
+                status: 'ok',
+                projectId: 'new-proj-1',
+                templateType: 'project',
+                projects: [],
+                sections: [],
+                tasks: [],
+                comments: [],
+            })
+
+            await createProgram().parseAsync([
+                'node',
+                'td',
+                'template',
+                'create',
+                '--name',
+                'My Project',
+                '--file',
+                '/tmp/template.csv',
+            ])
+
+            expect(consoleSpy).toHaveBeenCalledWith('Template imported (no entities created)')
+        })
+
         it('forwards --file-name to api.addProjectFromCsv (overrides basename)', async () => {
             const program = createProgram()
             mockApi.addProjectFromCsv.mockResolvedValue({

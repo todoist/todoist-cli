@@ -10,21 +10,10 @@ vi.mock('node:fs/promises', () => ({
 vi.mock('../../lib/api/core.js', () => ({
     getApi: vi.fn(),
 }))
-vi.mock('../../lib/refs.js', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('../../lib/refs.js')>()
-    return {
-        ...actual,
-        resolveProjectRef: vi.fn(),
-    }
-})
-
-import { resolveProjectRef } from '../../lib/refs.js'
 import { setupApiMock } from '../../test-support/api-mock.js'
 import { fixtures } from '../../test-support/fixtures.js'
 import { type MockApi } from '../../test-support/mock-api.js'
 import { registerProjectCommand } from './index.js'
-
-const mockResolveProjectRef = vi.mocked(resolveProjectRef)
 
 const importResult = {
     status: 'ok',
@@ -53,7 +42,10 @@ describe('project import', () => {
         vi.clearAllMocks()
         mockApi = setupApiMock()
         consoleSpy = captureConsole()
-        mockResolveProjectRef.mockResolvedValue(fixtures.projects.work)
+        mockApi.getProjects.mockResolvedValue({
+            results: [fixtures.projects.inbox, fixtures.projects.work],
+            nextCursor: null,
+        })
         vi.mocked(open).mockResolvedValue({ close: vi.fn() } as unknown as Awaited<
             ReturnType<typeof open>
         >)
@@ -66,7 +58,6 @@ describe('project import', () => {
         it('uploads the CSV into the project', async () => {
             await run('Work', '--from-csv', '/tmp/roadmap.csv')
 
-            expect(mockResolveProjectRef).toHaveBeenCalledWith(mockApi, 'Work')
             const arg = mockApi.importCsvIntoProject.mock.calls[0][0]
             expect(arg).toMatchObject({
                 projectId: fixtures.projects.work.id,
@@ -92,7 +83,32 @@ describe('project import', () => {
             await expect(run('Work', '--from-csv', '/tmp/missing.csv')).rejects.toMatchObject({
                 code: 'FILE_NOT_FOUND',
             })
+            expect(mockApi.getProjects).not.toHaveBeenCalled()
             expect(mockApi.importCsvIntoProject).not.toHaveBeenCalled()
+        })
+
+        it('previews with --dry-run without calling the API', async () => {
+            await run('Work', '--from-csv', '/tmp/roadmap.csv', '--dry-run')
+
+            const output = consoleSpy.mock.calls.map((call: unknown[]) => call.join(' ')).join('\n')
+            expect(output).toContain('import CSV into project')
+            expect(output).toContain('/tmp/roadmap.csv')
+            expect(mockApi.importCsvIntoProject).not.toHaveBeenCalled()
+            expect(mockApi.importTemplateFromId).not.toHaveBeenCalled()
+        })
+
+        it('says so when the CSV creates nothing', async () => {
+            mockApi.importCsvIntoProject.mockResolvedValue({
+                ...importResult,
+                sections: [],
+                tasks: [],
+            })
+
+            await run('Work', '--from-csv', '/tmp/roadmap.csv')
+
+            expect(consoleSpy).toHaveBeenCalledWith(
+                'Nothing imported: no tasks, sections or comments',
+            )
         })
     })
 
@@ -112,7 +128,9 @@ describe('project import', () => {
     it('accepts --project', async () => {
         await run('--project', 'Work', '--from-template', 'product-launch')
 
-        expect(mockResolveProjectRef).toHaveBeenCalledWith(mockApi, 'Work')
+        expect(mockApi.importTemplateFromId).toHaveBeenCalledWith(
+            expect.objectContaining({ projectId: fixtures.projects.work.id }),
+        )
     })
 
     it('outputs the API result with --json', async () => {
@@ -123,7 +141,7 @@ describe('project import', () => {
         expect(parsed.tasks).toHaveLength(2)
     })
 
-    it('previews with --dry-run without calling the API', async () => {
+    it('previews a template import with --dry-run without calling the API', async () => {
         await run('Work', '--from-template', 'product-launch', '--dry-run')
 
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('[dry-run]'))
