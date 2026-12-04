@@ -1,12 +1,13 @@
+import { printDryRun } from '@todoist/cli-core'
 import chalk from 'chalk'
 import { getApi } from '../../lib/api/core.js'
 import { CliError } from '../../lib/errors.js'
 import { isQuiet } from '../../lib/global-args.js'
 import { openLocalFileAsBlob } from '../../lib/local-file.js'
-import { formatJson, printDryRun } from '../../lib/output.js'
+import { formatImportResult, formatJson } from '../../lib/output.js'
 import { ensurePersonalProjectCapacity } from '../../lib/project-limit.js'
 import { resolveFolderRef, resolveWorkspaceRef } from '../../lib/refs.js'
-import { formatImportResult } from './import.js'
+import { validateSourceOptions } from './import.js'
 
 export interface CreateFromOptions {
     name?: string
@@ -39,7 +40,7 @@ const PLAIN_ONLY_OPTIONS = [
 ] as const
 
 export function hasCreateSource(options: CreateFromOptions): boolean {
-    return Boolean(options.fromCsv || options.fromTemplate)
+    return options.fromCsv !== undefined || options.fromTemplate !== undefined
 }
 
 /**
@@ -48,12 +49,6 @@ export function hasCreateSource(options: CreateFromOptions): boolean {
  * folder and a locale, so other options are rejected rather than ignored.
  */
 export function validateCreateFrom(options: CreateFromOptions): void {
-    if (options.fromCsv && options.fromTemplate) {
-        throw new CliError(
-            'CONFLICTING_OPTIONS',
-            'Use either --from-csv or --from-template, not both',
-        )
-    }
     if (!hasCreateSource(options)) {
         for (const [key, flag] of [
             ['workspace', '--workspace'],
@@ -70,6 +65,7 @@ export function validateCreateFrom(options: CreateFromOptions): void {
         }
         return
     }
+    validateSourceOptions(options)
     const unsupported = PLAIN_ONLY_OPTIONS.filter(([key]) => options[key] !== undefined).map(
         ([, flag]) => flag,
     )
@@ -77,7 +73,9 @@ export function validateCreateFrom(options: CreateFromOptions): void {
         throw new CliError(
             'INVALID_OPTIONS',
             `${unsupported.join(', ')} can't be used with --from-csv or --from-template`,
-            ['Create the project first, then set them with: td project update <ref> ...'],
+            [
+                'Create the project first, then set them, e.g.: td project update "<project>" --color red',
+            ],
         )
     }
     if (options.fromCsv) {
@@ -90,12 +88,6 @@ export function validateCreateFrom(options: CreateFromOptions): void {
         if (options.folder) {
             throw new CliError('INVALID_OPTIONS', '--folder only applies with --from-template')
         }
-        if (options.locale) {
-            throw new CliError('INVALID_OPTIONS', '--locale only applies with --from-template')
-        }
-    }
-    if (options.fromTemplate && options.fileName) {
-        throw new CliError('INVALID_OPTIONS', '--file-name only applies with --from-csv')
     }
     if (options.folder && !options.workspace) {
         throw new CliError('INVALID_OPTIONS', '--folder needs --workspace', [
@@ -156,6 +148,11 @@ export async function createProjectFrom(options: CreateFromOptions): Promise<voi
         projectId = result.projectId
     }
 
+    if (!options.json && isQuiet()) {
+        console.log(projectId)
+        return
+    }
+
     const project = await api.getProject(projectId)
 
     if (options.json) {
@@ -163,14 +160,9 @@ export async function createProjectFrom(options: CreateFromOptions): Promise<voi
         return
     }
 
-    if (isQuiet()) {
-        console.log(project.id)
-        return
-    }
-
     console.log(`Created: ${project.name}`)
     console.log(chalk.dim(`ID: ${project.id}`))
     if (imported) {
-        formatImportResult(imported)
+        formatImportResult(imported, 'Nothing imported: no tasks, sections or comments')
     }
 }

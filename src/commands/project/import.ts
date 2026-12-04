@@ -5,14 +5,44 @@ import { openLocalFileAsBlob } from '../../lib/local-file.js'
 import { formatImportResult } from '../../lib/output.js'
 import { resolveProjectRef } from '../../lib/refs.js'
 
-export interface ImportOptions {
+export interface ImportOptions extends SourceOptions {
     project?: string
+    json?: boolean
+    dryRun?: boolean
+}
+
+/** The options every command with `--from-csv` and `--from-template` shares. */
+export interface SourceOptions {
     fromCsv?: string
     fromTemplate?: string
     fileName?: string
     locale?: string
-    json?: boolean
-    dryRun?: boolean
+}
+
+/**
+ * Checks the rules every command with `--from-csv` and `--from-template` shares:
+ * at most one source, no empty source (such as an unset shell variable), and
+ * each source-specific option only with its source.
+ */
+export function validateSourceOptions(options: SourceOptions): void {
+    if (options.fromCsv !== undefined && options.fromTemplate !== undefined) {
+        throw new CliError(
+            'CONFLICTING_OPTIONS',
+            'Use either --from-csv or --from-template, not both',
+        )
+    }
+    if (options.fromCsv !== undefined && !options.fromCsv.trim()) {
+        throw new CliError('INVALID_OPTIONS', '--from-csv needs the path to a CSV file')
+    }
+    if (options.fromTemplate !== undefined && !options.fromTemplate.trim()) {
+        throw new CliError('INVALID_OPTIONS', '--from-template needs a template ID')
+    }
+    if (options.fileName !== undefined && options.fromCsv === undefined) {
+        throw new CliError('INVALID_OPTIONS', '--file-name only applies with --from-csv')
+    }
+    if (options.locale !== undefined && options.fromTemplate === undefined) {
+        throw new CliError('INVALID_OPTIONS', '--locale only applies with --from-template')
+    }
 }
 
 /**
@@ -20,13 +50,7 @@ export interface ImportOptions {
  * comes with its source, before anything is read or sent.
  */
 export function validateImportSource(options: ImportOptions): void {
-    if (options.fromCsv && options.fromTemplate) {
-        throw new CliError(
-            'CONFLICTING_OPTIONS',
-            'Use either --from-csv or --from-template, not both',
-        )
-    }
-    if (!options.fromCsv && !options.fromTemplate) {
+    if (options.fromCsv === undefined && options.fromTemplate === undefined) {
         throw new CliError(
             'INVALID_OPTIONS',
             'Specify what to import: --from-csv or --from-template',
@@ -36,12 +60,7 @@ export function validateImportSource(options: ImportOptions): void {
             ],
         )
     }
-    if (options.fileName && !options.fromCsv) {
-        throw new CliError('INVALID_OPTIONS', '--file-name only applies with --from-csv')
-    }
-    if (options.locale && !options.fromTemplate) {
-        throw new CliError('INVALID_OPTIONS', '--locale only applies with --from-template')
-    }
+    validateSourceOptions(options)
 }
 
 type ImportSource =
@@ -51,7 +70,7 @@ type ImportSource =
 /** Validates the options and opens the CSV, if that is the source, before any API call. */
 async function loadImportSource(options: ImportOptions): Promise<ImportSource> {
     validateImportSource(options)
-    if (options.fromCsv) {
+    if (options.fromCsv !== undefined) {
         return {
             kind: 'csv',
             csv: await openLocalFileAsBlob({ file: options.fromCsv, fileName: options.fileName }),

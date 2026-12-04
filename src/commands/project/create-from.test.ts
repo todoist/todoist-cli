@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { open } from 'node:fs/promises'
 import { captureConsole, createTestProgram } from '@todoist/cli-core/testing'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('node:fs')
 vi.mock('node:fs/promises', () => ({
@@ -10,16 +10,18 @@ vi.mock('node:fs/promises', () => ({
 vi.mock('../../lib/api/core.js', () => ({
     getApi: vi.fn(),
 }))
-vi.mock('../../lib/refs.js', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('../../lib/refs.js')>()
-    return {
-        ...actual,
-        resolveWorkspaceRef: vi.fn(),
-        resolveFolderRef: vi.fn(),
-    }
-})
+vi.mock('../../lib/api/workspaces.js', () => ({
+    fetchWorkspaces: vi.fn(),
+    fetchWorkspaceFolders: vi.fn(),
+}))
 
-import { resolveFolderRef, resolveWorkspaceRef } from '../../lib/refs.js'
+import {
+    fetchWorkspaceFolders,
+    fetchWorkspaces,
+    type Workspace,
+    type WorkspaceFolder,
+} from '../../lib/api/workspaces.js'
+import { resetGlobalArgs } from '../../lib/global-args.js'
 import { setupApiMock } from '../../test-support/api-mock.js'
 import { fixtures } from '../../test-support/fixtures.js'
 import { type MockApi } from '../../test-support/mock-api.js'
@@ -49,13 +51,16 @@ describe('project create from a source', () => {
             ReturnType<typeof open>
         >)
         vi.mocked(fs.openAsBlob).mockResolvedValue(new Blob([Buffer.from('csv content')]))
-        vi.mocked(resolveWorkspaceRef).mockResolvedValue({ id: 'ws-1', name: 'Acme' } as Awaited<
-            ReturnType<typeof resolveWorkspaceRef>
-        >)
-        vi.mocked(resolveFolderRef).mockResolvedValue({
-            id: 'folder-1',
-            name: 'Marketing',
-        } as Awaited<ReturnType<typeof resolveFolderRef>>)
+        vi.mocked(fetchWorkspaces).mockResolvedValue([
+            { id: 'ws-1', name: 'Acme' },
+            { id: 'ws-2', name: 'Globex' },
+        ] as Workspace[])
+        // Both workspaces have a "Marketing" folder, so a test that gets folder-1
+        // proves the folder was looked up in the right workspace.
+        vi.mocked(fetchWorkspaceFolders).mockResolvedValue([
+            { id: 'folder-2', name: 'Marketing', workspaceId: 'ws-2' },
+            { id: 'folder-1', name: 'Marketing', workspaceId: 'ws-1' },
+        ] as WorkspaceFolder[])
         mockApi.addProjectFromTemplateId.mockResolvedValue({ status: 'ok', projectId: 'new-proj' })
         mockApi.addProjectFromCsv.mockResolvedValue({
             status: 'ok',
@@ -99,7 +104,6 @@ describe('project create from a source', () => {
                 'Marketing',
             )
 
-            expect(resolveFolderRef).toHaveBeenCalledWith('Marketing', 'ws-1')
             expect(mockApi.getPersonalProjectCapacity).not.toHaveBeenCalled()
             expect(mockApi.addProjectFromTemplateId).toHaveBeenCalledWith({
                 templateId: 'product-launch',
@@ -147,11 +151,36 @@ describe('project create from a source', () => {
             expect(consoleSpy).toHaveBeenCalledWith('Imported: 1 tasks')
         })
 
+        it('sends --file-name instead of the file basename', async () => {
+            await run('--name', 'Q2 plan', '--from-csv', '/tmp/plan.csv', '--file-name', 'Q2.csv')
+
+            expect(mockApi.addProjectFromCsv.mock.calls[0][0].fileName).toBe('Q2.csv')
+        })
+
         it('needs --name', async () => {
             await expect(run('--from-csv', '/tmp/plan.csv')).rejects.toMatchObject({
                 code: 'MISSING_NAME',
             })
             expect(mockApi.addProjectFromCsv).not.toHaveBeenCalled()
+        })
+    })
+
+    describe('--quiet', () => {
+        const originalArgv = process.argv
+
+        afterEach(() => {
+            process.argv = originalArgv
+            resetGlobalArgs()
+        })
+
+        it('prints only the new project ID, without fetching the project', async () => {
+            process.argv = ['node', 'td', '--quiet', 'project', 'create']
+            resetGlobalArgs()
+
+            await run('--from-template', 'product-launch')
+
+            expect(consoleSpy.mock.calls).toEqual([['new-proj']])
+            expect(mockApi.getProject).not.toHaveBeenCalled()
         })
     })
 
@@ -180,6 +209,8 @@ describe('project create from a source', () => {
                 'CONFLICTING_OPTIONS',
             ],
             [['--name', 'A', '--workspace', 'Acme'], 'INVALID_OPTIONS'],
+            [['--name', 'A', '--from-csv', ''], 'INVALID_OPTIONS'],
+            [['--name', 'A', '--from-template', ''], 'INVALID_OPTIONS'],
         ])('rejects %j with %s and creates nothing', async (args, code) => {
             await expect(run(...args)).rejects.toMatchObject({ code })
             expect(mockApi.addProjectFromTemplateId).not.toHaveBeenCalled()
