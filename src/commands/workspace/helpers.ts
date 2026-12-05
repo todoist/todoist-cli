@@ -50,7 +50,8 @@ export function assertWorkspaceAdmin(workspace: Workspace, action: string): void
  * to a `WorkspaceUser` by paginating `getWorkspaceUsers` for the workspace.
  * Matches are: (1) exact id, (2) exact email (case-insensitive),
  * (3) exact fullName (case-insensitive), (4) substring in fullName or email.
- * Ambiguous fuzzy matches throw; exact matches always win.
+ * A full name or substring that fits more than one user throws, since two
+ * people can share a full name; an exact match beats a substring.
  */
 export async function resolveWorkspaceUserRef(
     workspaceId: string,
@@ -86,27 +87,33 @@ export async function resolveWorkspaceUserRef(
     if (exactId) return exactId
     const exactEmail = users.find((u) => u.userEmail.toLowerCase() === lower)
     if (exactEmail) return exactEmail
-    const exactName = users.find((u) => u.fullName.toLowerCase() === lower)
-    if (exactName) return exactName
+    const exactName = users.filter((u) => u.fullName.toLowerCase() === lower)
+    if (exactName.length > 0) return onlyWorkspaceUserMatch(ref, exactName)
 
     const fuzzy = users.filter(
         (u) =>
             u.fullName.toLowerCase().includes(lower) || u.userEmail.toLowerCase().includes(lower),
     )
-    if (fuzzy.length === 1) return fuzzy[0]!
-    if (fuzzy.length > 1) {
+    if (fuzzy.length > 0) return onlyWorkspaceUserMatch(ref, fuzzy)
+
+    throw new CliError('NOT_FOUND', `No workspace user found matching "${ref}".`, [
+        'Use `td workspace users <workspace>` to list members.',
+    ])
+}
+
+/** The one workspace user a reference matched; more than one is ambiguous. */
+function onlyWorkspaceUserMatch(ref: string, matches: WorkspaceUser[]): WorkspaceUser {
+    const [match] = matches
+    if (matches.length > 1 || !match) {
         throw new CliError('AMBIGUOUS_ASSIGNEE', `Multiple workspace users match "${ref}".`, [
-            `Matches: ${fuzzy
+            `Matches: ${matches
                 .slice(0, 5)
                 .map((u) => `${u.fullName} <${u.userEmail}>`)
                 .join(', ')}`,
             'Use an email address or id:xxx to disambiguate.',
         ])
     }
-
-    throw new CliError('NOT_FOUND', `No workspace user found matching "${ref}".`, [
-        'Use `td workspace users <workspace>` to list members.',
-    ])
+    return match
 }
 
 /**

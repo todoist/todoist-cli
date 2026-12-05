@@ -211,8 +211,9 @@ export async function fetchCollaboratorsForProject(
 
 /**
  * Match one reference against a collaborator list by exact name, exact email,
- * then unique partial name. Returns null when nothing matches; an ambiguous
- * partial is an error rather than a guess.
+ * then unique partial name. Returns null when nothing matches; a name that
+ * fits more than one person, exactly or in part, is an error rather than a
+ * guess: two different people can share a full name.
  *
  * Shared by assignment and comment notification so the two cannot drift apart.
  * Handles neither `me` nor `id:xxx` — both resolve without a collaborator list
@@ -224,20 +225,27 @@ function matchCollaboratorRef(
 ): CollaboratorInfo | null {
     const lower = ref.toLowerCase()
 
-    const exact =
-        collaborators.find((c) => c.name.toLowerCase() === lower) ??
-        collaborators.find((c) => c.email.toLowerCase() === lower)
-    if (exact) return exact
+    const exactName = collaborators.filter((c) => c.name.toLowerCase() === lower)
+    if (exactName.length > 0) return onlyCollaboratorMatch(ref, exactName)
+
+    const exactEmail = collaborators.find((c) => c.email.toLowerCase() === lower)
+    if (exactEmail) return exactEmail
 
     const partial = collaborators.filter((c) => c.name.toLowerCase().includes(lower))
-    if (partial.length > 1) {
+    return partial.length > 0 ? onlyCollaboratorMatch(ref, partial) : null
+}
+
+/** The one collaborator a reference matched; more than one is ambiguous. */
+function onlyCollaboratorMatch(ref: string, matches: CollaboratorInfo[]): CollaboratorInfo {
+    const [match] = matches
+    if (matches.length > 1 || !match) {
         throw new CliError(
             'AMBIGUOUS_ASSIGNEE',
             `Multiple users match "${ref}":`,
-            partial.slice(0, 5).map((c) => `"${c.name}" (id:${c.id})`),
+            matches.slice(0, 5).map((c) => `"${c.name}" (id:${c.id})`),
         )
     }
-    return partial[0] ?? null
+    return match
 }
 
 export async function resolveAssigneeId(

@@ -58,6 +58,38 @@ describe('resolveAssigneeIds', () => {
         })
     })
 
+    // Two different people can share a full name; taking the first would assign or notify the
+    // wrong one without a word.
+    it('rejects an exact name two collaborators share instead of picking one', async () => {
+        api.getProjectCollaborators.mockResolvedValue({
+            results: [
+                { id: 'user-2', name: 'Alex Kim', email: 'alex.kim@example.com' },
+                { id: 'user-3', name: 'Alex Kim', email: 'akim@example.org' },
+            ],
+            nextCursor: null,
+        })
+
+        await expect(resolveAssigneeIds(api, ['alex kim'], sharedProject)).rejects.toMatchObject({
+            code: 'AMBIGUOUS_ASSIGNEE',
+            message: 'Multiple users match "alex kim":',
+            hints: ['"Alex Kim" (id:user-2)', '"Alex Kim" (id:user-3)'],
+        })
+    })
+
+    it('still resolves one of two collaborators who share a name by email', async () => {
+        api.getProjectCollaborators.mockResolvedValue({
+            results: [
+                { id: 'user-2', name: 'Alex Kim', email: 'alex.kim@example.com' },
+                { id: 'user-3', name: 'Alex Kim', email: 'akim@example.org' },
+            ],
+            nextCursor: null,
+        })
+
+        const ids = await resolveAssigneeIds(api, ['akim@example.org'], sharedProject)
+
+        expect(ids).toEqual(new Map([['akim@example.org', 'user-3']]))
+    })
+
     it('rejects a name in a project nobody else is in', async () => {
         await expect(
             resolveAssigneeIds(api, ['Alice Example'], fixtures.projects.work),

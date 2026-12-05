@@ -1128,6 +1128,40 @@ describe('workspace user-tasks', () => {
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Do thing'))
     })
 
+    it('refuses a full name two workspace users share instead of picking one', async () => {
+        const alice = (userId: string, userEmail: string) => ({
+            userId,
+            workspaceId: 'ws-1',
+            userEmail,
+            fullName: 'Alice Example',
+            timezone: 'UTC',
+            role: 'MEMBER' as const,
+            imageId: null,
+            isDeleted: false,
+        })
+        mockApi.getWorkspaceUsers.mockResolvedValue({
+            workspaceUsers: [
+                alice('u-1', 'alice@example.com'),
+                alice('u-2', 'a.example@example.org'),
+            ],
+            hasMore: false,
+        })
+
+        const program = createProgram()
+        await expect(
+            program.parseAsync([
+                'node',
+                'td',
+                'workspace',
+                'user-tasks',
+                'Doist',
+                '--user',
+                'Alice Example',
+            ]),
+        ).rejects.toMatchObject({ code: 'AMBIGUOUS_ASSIGNEE' })
+        expect(mockApi.getWorkspaceUserTasks).not.toHaveBeenCalled()
+    })
+
     it('errors when --user is missing', async () => {
         const program = createProgram()
         await expect(
