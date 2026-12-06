@@ -44,16 +44,16 @@ export function truncateForDisplay(text: string, maxCodePoints: number): string 
  * A person's name in the form names are compared in: case and Latin accents
  * ignored, so "Zoë" and "zoe" are the same name.
  *
- * Only the combining accents block (U+0300 to U+036F) is dropped, not every
+ * Only an accent (U+0300 to U+036F) on a Latin letter is dropped, not every
  * Unicode mark. In other scripts a mark is part of the letter, and dropping it
- * would make "राम" and "रमा", or "が" and "か", one name that could resolve to
- * the wrong person. Letters that are not a base letter plus an accent, such as
- * ø, ł or ß, are kept as they are.
+ * would make "майя" and "маия", "राम" and "रमा", or "が" and "か", one name that
+ * could resolve to the wrong person. Letters that are not a base letter plus an
+ * accent, such as ø, ł or ß, are kept as they are.
  */
 export function toComparableName(name: string): string {
     return name
         .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1')
         .normalize('NFC')
         .toLowerCase()
 }

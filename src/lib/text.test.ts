@@ -15,6 +15,7 @@ describe('toComparableName', () => {
         ['José Núñez', 'jose nunez'],
         ['Ångström', 'angstrom'],
         ['François', 'francois'],
+        ['Nguyễn', 'nguyen'],
     ])('drops the accents and case from %s', (name, expected) => {
         expect(toComparableName(name)).toBe(expected)
     })
@@ -23,11 +24,14 @@ describe('toComparableName', () => {
         expect(toComparableName('Alex Kim')).toBe('alex kim')
     })
 
-    // Marks outside the Latin accents are part of the letter: dropping them would
-    // make "राम" and "रमा", or "が" and "か", the same name.
-    it.each(['राम', 'रमा', 'がく', 'かく', '김민준'])('keeps %s as it is', (name) => {
-        expect(toComparableName(name)).toBe(name)
-    })
+    // A mark on a letter outside the Latin script is part of the letter: dropping it
+    // would make "майя" and "маия", "राम" and "रमा", or "が" and "か", the same name.
+    it.each(['майя', 'маия', 'ўладзь', 'їжак', 'राम', 'रमा', 'がく', 'かく', '김민준'])(
+        'keeps %s as it is',
+        (name) => {
+            expect(toComparableName(name)).toBe(name)
+        },
+    )
 })
 
 describe('truncateForDisplay', () => {

@@ -58,8 +58,6 @@ describe('resolveAssigneeIds', () => {
         })
     })
 
-    // Two different people can share a full name; taking the first would assign or notify the
-    // wrong one without a word.
     it('matches a name whatever its accents, in full or in part', async () => {
         api.getProjectCollaborators.mockResolvedValue({
             results: [
@@ -93,6 +91,8 @@ describe('resolveAssigneeIds', () => {
         })
     })
 
+    // Two different people can share a full name; taking the first would assign or notify the
+    // wrong one without a word.
     it('rejects an exact name two collaborators share instead of picking one', async () => {
         api.getProjectCollaborators.mockResolvedValue({
             results: [

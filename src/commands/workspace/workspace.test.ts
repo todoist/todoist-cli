@@ -1128,7 +1128,10 @@ describe('workspace user-tasks', () => {
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Do thing'))
     })
 
-    it('resolves a user by full name whatever its accents', async () => {
+    it.each([
+        ['full', 'Zoe Smith'],
+        ['partial', 'Zoe'],
+    ])('resolves a user by %s name whatever its accents', async (_kind, ref) => {
         mockApi.getWorkspaceUsers.mockResolvedValue({
             workspaceUsers: [
                 {
@@ -1147,15 +1150,7 @@ describe('workspace user-tasks', () => {
         mockApi.getWorkspaceUserTasks.mockResolvedValue({ tasks: [] })
 
         const program = createProgram()
-        await program.parseAsync([
-            'node',
-            'td',
-            'workspace',
-            'user-tasks',
-            'Doist',
-            '--user',
-            'Zoe Smith',
-        ])
+        await program.parseAsync(['node', 'td', 'workspace', 'user-tasks', 'Doist', '--user', ref])
 
         expect(mockApi.getWorkspaceUserTasks).toHaveBeenCalledWith({
             workspaceId: 'ws-1',
