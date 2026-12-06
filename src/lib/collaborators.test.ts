@@ -60,6 +60,39 @@ describe('resolveAssigneeIds', () => {
 
     // Two different people can share a full name; taking the first would assign or notify the
     // wrong one without a word.
+    it('matches a name whatever its accents, in full or in part', async () => {
+        api.getProjectCollaborators.mockResolvedValue({
+            results: [
+                { id: 'user-2', name: 'Zoë Smith', email: 'zs@example.com' },
+                { id: 'user-3', name: 'Bob Example', email: 'bob@example.com' },
+            ],
+            nextCursor: null,
+        })
+
+        const ids = await resolveAssigneeIds(api, ['zoe smith', 'Zoé'], sharedProject)
+
+        expect(ids).toEqual(
+            new Map([
+                ['zoe smith', 'user-2'],
+                ['zoé', 'user-2'],
+            ]),
+        )
+    })
+
+    it('rejects a name two collaborators have but for its accents', async () => {
+        api.getProjectCollaborators.mockResolvedValue({
+            results: [
+                { id: 'user-2', name: 'Zoë Smith', email: 'zs@example.com' },
+                { id: 'user-3', name: 'Zoe Smith', email: 'zoe.smith@example.org' },
+            ],
+            nextCursor: null,
+        })
+
+        await expect(resolveAssigneeIds(api, ['Zoe Smith'], sharedProject)).rejects.toMatchObject({
+            code: 'AMBIGUOUS_ASSIGNEE',
+        })
+    })
+
     it('rejects an exact name two collaborators share instead of picking one', async () => {
         api.getProjectCollaborators.mockResolvedValue({
             results: [

@@ -3,6 +3,7 @@ import { getApi } from '../../lib/api/core.js'
 import type { Workspace } from '../../lib/api/workspaces.js'
 import { CliError } from '../../lib/errors.js'
 import { extractId, isIdRef } from '../../lib/refs.js'
+import { toComparableName } from '../../lib/text.js'
 
 // Widen the SDK's readonly tuple to `readonly string[]` so callers can use
 // `.includes(someString)` and spread into mutable arrays without casts.
@@ -49,7 +50,8 @@ export function assertWorkspaceAdmin(workspace: Workspace, action: string): void
  * Resolves a workspace user reference (id:xxx, raw id, email, or full name)
  * to a `WorkspaceUser` by paginating `getWorkspaceUsers` for the workspace.
  * Matches are: (1) exact id, (2) exact email (case-insensitive),
- * (3) exact fullName (case-insensitive), (4) substring in fullName or email.
+ * (3) exact fullName (ignoring case and accents), (4) substring in fullName or
+ * email.
  * A full name or substring that fits more than one user throws, since two
  * people can share a full name; an exact match beats a substring.
  */
@@ -83,16 +85,18 @@ export async function resolveWorkspaceUserRef(
     }
 
     const lower = ref.toLowerCase()
+    const name = toComparableName(ref)
     const exactId = users.find((u) => u.userId === ref)
     if (exactId) return exactId
     const exactEmail = users.find((u) => u.userEmail.toLowerCase() === lower)
     if (exactEmail) return exactEmail
-    const exactName = users.filter((u) => u.fullName.toLowerCase() === lower)
+    const exactName = users.filter((u) => toComparableName(u.fullName) === name)
     if (exactName.length > 0) return onlyWorkspaceUserMatch(ref, exactName)
 
     const fuzzy = users.filter(
         (u) =>
-            u.fullName.toLowerCase().includes(lower) || u.userEmail.toLowerCase().includes(lower),
+            toComparableName(u.fullName).includes(name) ||
+            u.userEmail.toLowerCase().includes(lower),
     )
     if (fuzzy.length > 0) return onlyWorkspaceUserMatch(ref, fuzzy)
 

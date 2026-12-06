@@ -2,6 +2,7 @@ import { formatUserShortName, isWorkspaceProject, type TodoistApi } from '@todoi
 import { getCurrentUserId, type Project, type Task } from './api/core.js'
 import { CliError } from './errors.js'
 import { extractId, isIdRef } from './refs.js'
+import { toComparableName } from './text.js'
 
 export interface CollaboratorInfo {
     id: string
@@ -211,7 +212,8 @@ export async function fetchCollaboratorsForProject(
 
 /**
  * Match one reference against a collaborator list by exact name, exact email,
- * then unique partial name. Returns null when nothing matches; a name that
+ * then unique partial name, ignoring case, and accents in names (see
+ * {@link toComparableName}). Returns null when nothing matches; a name that
  * fits more than one person, exactly or in part, is an error rather than a
  * guess: two different people can share a full name.
  *
@@ -224,14 +226,15 @@ function matchCollaboratorRef(
     collaborators: CollaboratorInfo[],
 ): CollaboratorInfo | null {
     const lower = ref.toLowerCase()
+    const name = toComparableName(ref)
 
-    const exactName = collaborators.filter((c) => c.name.toLowerCase() === lower)
+    const exactName = collaborators.filter((c) => toComparableName(c.name) === name)
     if (exactName.length > 0) return onlyCollaboratorMatch(ref, exactName)
 
     const exactEmail = collaborators.find((c) => c.email.toLowerCase() === lower)
     if (exactEmail) return exactEmail
 
-    const partial = collaborators.filter((c) => c.name.toLowerCase().includes(lower))
+    const partial = collaborators.filter((c) => toComparableName(c.name).includes(name))
     return partial.length > 0 ? onlyCollaboratorMatch(ref, partial) : null
 }
 

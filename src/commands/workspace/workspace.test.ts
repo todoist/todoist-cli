@@ -1128,6 +1128,42 @@ describe('workspace user-tasks', () => {
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Do thing'))
     })
 
+    it('resolves a user by full name whatever its accents', async () => {
+        mockApi.getWorkspaceUsers.mockResolvedValue({
+            workspaceUsers: [
+                {
+                    userId: 'u-1',
+                    workspaceId: 'ws-1',
+                    userEmail: 'zs@example.com',
+                    fullName: 'Zoë Smith',
+                    timezone: 'UTC',
+                    role: 'MEMBER',
+                    imageId: null,
+                    isDeleted: false,
+                },
+            ],
+            hasMore: false,
+        })
+        mockApi.getWorkspaceUserTasks.mockResolvedValue({ tasks: [] })
+
+        const program = createProgram()
+        await program.parseAsync([
+            'node',
+            'td',
+            'workspace',
+            'user-tasks',
+            'Doist',
+            '--user',
+            'Zoe Smith',
+        ])
+
+        expect(mockApi.getWorkspaceUserTasks).toHaveBeenCalledWith({
+            workspaceId: 'ws-1',
+            userId: 'u-1',
+            projectIds: undefined,
+        })
+    })
+
     it('refuses a full name two workspace users share instead of picking one', async () => {
         const alice = (userId: string, userEmail: string) => ({
             userId,
