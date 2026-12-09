@@ -16,6 +16,7 @@ vi.mock('../../lib/api/workspaces.js', () => ({
 }))
 
 import { fetchWorkspaces, type Workspace } from '../../lib/api/workspaces.js'
+import { enableMutationJson } from '../../lib/mutation-json.js'
 import { setupApiMock } from '../../test-support/api-mock.js'
 import { fixtures } from '../../test-support/fixtures.js'
 import { type MockApi } from '../../test-support/mock-api.js'
@@ -372,6 +373,39 @@ describe('template list, view, update and delete', () => {
 
             expect(mockApi.deleteTemplate).not.toHaveBeenCalled()
             expect(output()).toContain('[dry-run] Would delete template:')
+        })
+
+        it('returns the JSON success envelope with --yes --json, like the other deletes', async () => {
+            const program = createTestProgram(registerTemplateCommand)
+            enableMutationJson(program)
+
+            await program.parseAsync([
+                'node',
+                'td',
+                'template',
+                'delete',
+                'UT_1',
+                '--yes',
+                '--json',
+            ])
+
+            expect(mockApi.deleteTemplate).toHaveBeenCalledWith('UT_1')
+            expect(JSON.parse(output())).toEqual({
+                ok: true,
+                command: 'td template delete',
+                messages: ['Deleted: Onboarding (id:UT_1)'],
+            })
+        })
+
+        it('refuses --json without --yes, before calling the API', async () => {
+            const program = createTestProgram(registerTemplateCommand)
+            enableMutationJson(program)
+
+            await expect(
+                program.parseAsync(['node', 'td', 'template', 'delete', 'UT_1', '--json']),
+            ).rejects.toHaveProperty('code', 'CONFIRMATION_REQUIRED')
+            expect(mockApi.getTemplate).not.toHaveBeenCalled()
+            expect(mockApi.deleteTemplate).not.toHaveBeenCalled()
         })
 
         it('refuses a gallery template before calling the API', async () => {

@@ -444,6 +444,19 @@ describe('template', () => {
             expect(mockApi.addTemplate).not.toHaveBeenCalled()
             expect(mockApi.addProjectFromCsv).not.toHaveBeenCalled()
         })
+
+        it.each(['', '  '])(
+            'rejects an empty --from-csv (%j) like td project create does',
+            async (path) => {
+                await expect(
+                    run('--name', 'O', '--from-csv', path, '--description', 'x'),
+                ).rejects.toMatchObject({
+                    code: 'INVALID_OPTIONS',
+                    message: '--from-csv needs the path to a CSV file',
+                })
+                expect(mockApi.addTemplate).not.toHaveBeenCalled()
+            },
+        )
     })
 
     describe('import-file and import-id (deprecated)', () => {

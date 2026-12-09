@@ -34,6 +34,7 @@ const MUTATIONS_WITHOUT_JSON = new Set([
     'task delete',
     'task move',
     'task uncomplete',
+    'template delete',
     'workspace delete',
     'workspace use',
 ])

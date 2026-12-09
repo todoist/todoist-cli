@@ -5,7 +5,7 @@ import { CURSOR_DESCRIPTION } from '../../lib/constants.js'
 import { CliError } from '../../lib/errors.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
 import { exportProject, type ExportOptions } from '../project/export.js'
-import { importIntoProject } from '../project/import.js'
+import { importIntoProject, validateSourceOptions } from '../project/import.js'
 import { createTemplateFromCsv } from './create-from-csv.js'
 import { createFromTemplate } from './create.js'
 import { deleteTemplate, type DeleteTemplateOptions } from './delete.js'
@@ -196,6 +196,7 @@ Examples:
                     'To save a project as a template: td project save-as-template <project> --description "..."',
                 ])
             }
+            validateSourceOptions({ fromCsv: options.fromCsv })
             if (options.workspace !== undefined) {
                 throw new CliError(
                     'INVALID_OPTIONS',
