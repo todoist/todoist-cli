@@ -15,7 +15,9 @@ export async function deleteTemplate(id: string, options: DeleteTemplateOptions)
         throw new CliError(
             'INVALID_REF',
             `"${id}" is not a saved template. Only saved templates (UT_ IDs) can be deleted, not gallery templates.`,
-            ['Find your saved templates with: td template list --source personal'],
+            [
+                'Find your saved templates with: td template list --source personal, or --source workspace',
+            ],
         )
     }
 

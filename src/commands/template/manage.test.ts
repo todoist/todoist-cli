@@ -409,9 +409,12 @@ describe('template list, view, update and delete', () => {
         })
 
         it('refuses a gallery template before calling the API', async () => {
-            await expect(run('delete', 'product-launch', '--yes')).rejects.toThrow(
-                'Only saved templates (UT_ IDs) can be deleted',
-            )
+            await expect(run('delete', 'product-launch', '--yes')).rejects.toMatchObject({
+                code: 'INVALID_REF',
+                hints: [
+                    'Find your saved templates with: td template list --source personal, or --source workspace',
+                ],
+            })
 
             expect(mockApi.getTemplate).not.toHaveBeenCalled()
             expect(mockApi.deleteTemplate).not.toHaveBeenCalled()
