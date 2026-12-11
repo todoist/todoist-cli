@@ -13,7 +13,7 @@ import {
     formatPaginatedNdjson,
     formatTaskRow,
 } from '../lib/output.js'
-import { LIMITS, paginate } from '../lib/pagination.js'
+import { LIMITS, paginate, parseLimit } from '../lib/pagination.js'
 import { fetchProjects, filterByWorkspaceOrPersonal } from '../lib/task-list.js'
 import { sortForDateView } from '../lib/task-sort.js'
 
@@ -37,11 +37,7 @@ export async function showUpcoming(
 
     const api = await getApi()
 
-    const targetLimit = options.all
-        ? Number.MAX_SAFE_INTEGER
-        : options.limit
-          ? parseInt(options.limit, 10)
-          : LIMITS.tasks
+    const targetLimit = options.all ? Number.MAX_SAFE_INTEGER : (options.limit ?? LIMITS.tasks)
 
     const baseQuery = `due before: ${days} days`
     const query = options.anyAssignee ? baseQuery : `(${baseQuery}) & (assigned to: me | !assigned)`
@@ -182,7 +178,7 @@ export function registerUpcomingCommand(program: Command): void {
     program
         .command('upcoming [days]')
         .description('Show tasks due in the next N days (default: 7)')
-        .option('--limit <n>', 'Limit number of results (default: 300)')
+        .option('--limit <n>', 'Limit number of results (default: 300)', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)
         .option('--all', 'Fetch all results (no limit)')
         .option('--any-assignee', 'Show tasks assigned to anyone (default: only me/unassigned)')

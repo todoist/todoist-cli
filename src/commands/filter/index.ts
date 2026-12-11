@@ -2,6 +2,7 @@ import { Command, Option } from 'commander'
 import { withCaseInsensitiveChoices } from '../../lib/completion.js'
 import { CURSOR_DESCRIPTION } from '../../lib/constants.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
+import { parseLimit } from '../../lib/pagination.js'
 import { TASK_SORT_DIRECTIONS, TASK_SORT_FIELDS } from '../../lib/task-sort.js'
 import { addViewOptionFlags } from '../../lib/view-options.js'
 import { browseFilter } from './browse.js'
@@ -99,7 +100,7 @@ export function registerFilterCommand(program: Command): void {
                 [...TASK_SORT_DIRECTIONS],
             ),
         )
-        .option('--limit <n>', 'Limit results per filter section (default: 300)')
+        .option('--limit <n>', 'Limit results per filter section (default: 300)', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)
         .option('--all', 'Fetch all results (no limit)')
         .option('--json', 'Output as JSON')

@@ -16,11 +16,7 @@ export async function listWorkspaceProjects(
     const workspace = await resolveWorkspaceRef(ref)
     const api = await getApi()
 
-    const targetLimit = options.all
-        ? Number.MAX_SAFE_INTEGER
-        : options.limit
-          ? parseInt(options.limit, 10)
-          : LIMITS.projects
+    const targetLimit = options.all ? Number.MAX_SAFE_INTEGER : (options.limit ?? LIMITS.projects)
 
     const { results: allProjectsRaw } = await paginate(
         (cursor, limit) => api.getProjects({ cursor: cursor ?? undefined, limit }),

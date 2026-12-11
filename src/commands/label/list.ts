@@ -17,11 +17,7 @@ import { labelUrl } from '../../lib/urls.js'
 export async function listLabels(options: ListLabelsOptions): Promise<void> {
     const api = await getApi()
 
-    const targetLimit = options.all
-        ? Number.MAX_SAFE_INTEGER
-        : options.limit
-          ? parseInt(options.limit, 10)
-          : LIMITS.labels
+    const targetLimit = options.all ? Number.MAX_SAFE_INTEGER : (options.limit ?? LIMITS.labels)
 
     const { results: labels, nextCursor } = await paginate(
         (cursor, limit) =>

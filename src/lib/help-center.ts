@@ -349,7 +349,7 @@ export function normalizeHelpCenterLocale(locale = DEFAULT_HELP_CENTER_LOCALE): 
 export function parseHelpCenterLimit(limit: number | string | undefined): number {
     if (limit === undefined) return DEFAULT_HELP_CENTER_LIMIT
 
-    const parsed = typeof limit === 'number' ? limit : Number.parseInt(String(limit).trim(), 10)
+    const parsed = typeof limit === 'number' ? limit : Number(String(limit).trim())
 
     if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_HELP_CENTER_LIMIT) {
         throw new CliError(

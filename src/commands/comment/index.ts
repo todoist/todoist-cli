@@ -1,5 +1,6 @@
 import { Command } from 'commander'
 import { failWithUsage } from '../../lib/missing-argument.js'
+import { parseLimit } from '../../lib/pagination.js'
 import { addComment } from './add.js'
 import { browseComment } from './browse.js'
 import { deleteComment } from './delete.js'
@@ -24,7 +25,7 @@ Examples:
         .command('list [ref]')
         .description('List comments on a task (or project with --project)')
         .option('-P, --project', 'Target a project instead of a task')
-        .option('--limit <n>', 'Limit number of results (default: 10)')
+        .option('--limit <n>', 'Limit number of results (default: 10)', parseLimit)
         .option('--all', 'Fetch all results (no limit)')
         .option('--show-urls', 'Show web app URLs for each comment')
         .option('--json', 'Output as JSON')

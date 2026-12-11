@@ -304,11 +304,7 @@ export async function listTasksForProject(
     const outputMode = resolveOutputMode(options)
     const api = await getApi()
 
-    const targetLimit = options.all
-        ? Number.MAX_SAFE_INTEGER
-        : options.limit
-          ? parseInt(options.limit, 10)
-          : LIMITS.tasks
+    const targetLimit = options.all ? Number.MAX_SAFE_INTEGER : (options.limit ?? LIMITS.tasks)
 
     let tasks: Task[]
     let nextCursor: string | null

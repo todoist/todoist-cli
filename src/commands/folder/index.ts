@@ -4,6 +4,7 @@ import { CliError } from '../../lib/errors.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
 import type { PaginatedViewOptions } from '../../lib/options.js'
 import { parseOrderArg } from '../../lib/order.js'
+import { parseLimit } from '../../lib/pagination.js'
 import { createFolder } from './create.js'
 import { deleteFolder } from './delete.js'
 import { listFolders } from './list.js'
@@ -28,7 +29,7 @@ Examples:
         .command('list [workspace]')
         .description('List folders in a workspace')
         .option('--workspace <ref>', 'Workspace name or id:xxx')
-        .option('--limit <n>', 'Limit number of results')
+        .option('--limit <n>', 'Limit number of results', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)
         .option('--all', 'Fetch all results (no limit)')
         .option('--json', 'Output as JSON')

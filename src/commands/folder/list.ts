@@ -14,11 +14,7 @@ export async function listFolders(
     const workspace = await resolveWorkspaceRef(ref)
     const api = await getApi()
 
-    const targetLimit = options.all
-        ? Number.MAX_SAFE_INTEGER
-        : options.limit
-          ? parseInt(options.limit, 10)
-          : 300
+    const targetLimit = options.all ? Number.MAX_SAFE_INTEGER : (options.limit ?? 300)
 
     const { results: folders, nextCursor } = await paginate(
         (cursor, limit) =>

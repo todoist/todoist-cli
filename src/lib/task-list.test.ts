@@ -218,7 +218,7 @@ describe('listTasksForProject', () => {
 
         mockApi.getProject.mockResolvedValue({ id: 'proj-1', name: 'Work' })
 
-        await listTasksForProject('proj-1', { limit: '10' })
+        await listTasksForProject('proj-1', { limit: 10 })
 
         expect(mockApi.getTasks).toHaveBeenCalledWith(expect.objectContaining({ limit: 10 }))
     })

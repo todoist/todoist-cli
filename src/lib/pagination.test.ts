@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { LIMITS, paginate } from './pagination.js'
+import { LIMITS, paginate, parseLimit } from './pagination.js'
 
 describe('paginate', () => {
     it('returns all results when less than limit', async () => {
@@ -143,5 +143,24 @@ describe('LIMITS', () => {
         expect(LIMITS.sections).toBe(300)
         expect(LIMITS.labels).toBe(300)
         expect(LIMITS.comments).toBe(10)
+    })
+})
+
+describe('parseLimit', () => {
+    it.each([
+        ['1', 1],
+        ['25', 25],
+        ['300', 300],
+    ])('reads %j as %i', (value, expected) => {
+        expect(parseLimit(value)).toBe(expected)
+    })
+
+    it.each(['abc', '0', '-5', '1.5', '10abc', ''])('rejects %j with INVALID_LIMIT', (value) => {
+        expect(() => parseLimit(value)).toThrow(
+            expect.objectContaining({
+                code: 'INVALID_LIMIT',
+                message: `Invalid limit: "${value}"`,
+            }),
+        )
     })
 })

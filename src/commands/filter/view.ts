@@ -222,11 +222,7 @@ export async function showFilter(nameOrId: string, options: FilterViewOptions): 
     ])
     const sort = resolveSort(filter.id, requested, saved.viewOptions)
 
-    const targetLimit = options.all
-        ? Number.MAX_SAFE_INTEGER
-        : options.limit
-          ? parseInt(options.limit, 10)
-          : LIMITS.tasks
+    const targetLimit = options.all ? Number.MAX_SAFE_INTEGER : (options.limit ?? LIMITS.tasks)
 
     const queries = splitFilterQueries(filter.query)
     const hasMultipleSections = queries.length > 1

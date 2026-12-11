@@ -30,11 +30,7 @@ export async function listComments(ref: string, options: ListOptions): Promise<v
         queryArgs = { taskId: task.id }
     }
 
-    const targetLimit = options.all
-        ? Number.MAX_SAFE_INTEGER
-        : options.limit
-          ? parseInt(options.limit, 10)
-          : LIMITS.comments
+    const targetLimit = options.all ? Number.MAX_SAFE_INTEGER : (options.limit ?? LIMITS.comments)
 
     const { results: comments, nextCursor } = await paginate(
         (cursor, limit) => api.getComments({ ...queryArgs, cursor: cursor ?? undefined, limit }),

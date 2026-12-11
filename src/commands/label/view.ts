@@ -20,11 +20,7 @@ export async function viewLabel(nameOrId: string, options: PaginatedViewOptions)
     const resolved = await resolveLabelNameForView(nameOrId)
     const api = await getApi()
 
-    const targetLimit = options.all
-        ? Number.MAX_SAFE_INTEGER
-        : options.limit
-          ? parseInt(options.limit, 10)
-          : LIMITS.tasks
+    const targetLimit = options.all ? Number.MAX_SAFE_INTEGER : (options.limit ?? LIMITS.tasks)
 
     const { results: tasks, nextCursor } = await paginate(
         (cursor, limit) =>

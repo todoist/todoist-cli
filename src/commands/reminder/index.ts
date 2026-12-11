@@ -3,6 +3,7 @@ import { CURSOR_DESCRIPTION } from '../../lib/constants.js'
 import { CliError } from '../../lib/errors.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
 import type { PaginatedViewOptions } from '../../lib/options.js'
+import { parseLimit } from '../../lib/pagination.js'
 import { addReminder } from './add.js'
 import { deleteReminderCmd } from './delete.js'
 import { getReminderCmd } from './get.js'
@@ -24,7 +25,7 @@ export function registerReminderCommand(program: Command): void {
             }
             return v as ReminderTypeFilter
         })
-        .option('--limit <n>', 'Limit number of results')
+        .option('--limit <n>', 'Limit number of results', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)
         .option('--all', 'Fetch all results (no limit)')
         .option('--json', 'Output as JSON')
@@ -37,7 +38,7 @@ export function registerReminderCommand(program: Command): void {
                 options: PaginatedViewOptions & {
                     task?: string
                     type?: ReminderTypeFilter
-                    limit?: string
+                    limit?: number
                     cursor?: string
                     all?: boolean
                 },

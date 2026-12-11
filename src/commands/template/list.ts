@@ -33,11 +33,7 @@ export async function listTemplates(options: ListTemplatesOptions): Promise<void
     const outputMode = resolveOutputMode(options)
     const api = await getApi()
 
-    const targetLimit = options.all
-        ? Number.MAX_SAFE_INTEGER
-        : options.limit
-          ? parseInt(options.limit, 10)
-          : 50
+    const targetLimit = options.all ? Number.MAX_SAFE_INTEGER : (options.limit ?? 50)
 
     const { results: templates, nextCursor } = await paginate(
         (cursor, limit) =>

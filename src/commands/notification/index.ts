@@ -1,5 +1,6 @@
 import { Command } from 'commander'
 import { failWithUsage } from '../../lib/missing-argument.js'
+import { parseLimit } from '../../lib/pagination.js'
 import { acceptNotification } from './accept.js'
 import { listNotifications } from './list.js'
 import { markRead } from './read.js'
@@ -16,7 +17,7 @@ export function registerNotificationCommand(program: Command): void {
         .option('--type <types>', 'Filter by type (comma-separated)')
         .option('--unread', 'Only show unread notifications')
         .option('--read', 'Only show read notifications')
-        .option('--limit <n>', 'Max notifications to show (default: 10)')
+        .option('--limit <n>', 'Max notifications to show (default: 10)', parseLimit)
         .option('--offset <n>', 'Skip first N notifications')
         .option('--json', 'Output as JSON')
         .option('--ndjson', 'Output as newline-delimited JSON')

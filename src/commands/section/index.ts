@@ -4,6 +4,7 @@ import { CliError } from '../../lib/errors.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
 import type { PaginatedViewOptions } from '../../lib/options.js'
 import { parseOrderArg } from '../../lib/order.js'
+import { parseLimit } from '../../lib/pagination.js'
 import { archiveSection } from './archive.js'
 import { listArchivedSections } from './archived.js'
 import { browseSection } from './browse.js'
@@ -22,7 +23,7 @@ export function registerSectionCommand(program: Command): void {
         .description('List sections in a project, or search by name')
         .option('--project <ref>', 'Project name or id:xxx')
         .option('--search <query>', 'Search sections by name')
-        .option('--limit <n>', 'Limit number of results (default: 300)')
+        .option('--limit <n>', 'Limit number of results (default: 300)', parseLimit)
         .option('--all', 'Fetch all results (no limit)')
         .option('--json', 'Output as JSON')
         .option('--ndjson', 'Output as newline-delimited JSON')
@@ -136,7 +137,7 @@ Examples:
         .command('archived [project]')
         .description('List the archived sections of a project')
         .option('--project <ref>', 'Project name or id:xxx')
-        .option('--limit <n>', 'Limit number of results (default: 300)')
+        .option('--limit <n>', 'Limit number of results (default: 300)', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)
         .option('--all', 'Fetch all results (no limit)')
         .option('--json', 'Output as JSON')

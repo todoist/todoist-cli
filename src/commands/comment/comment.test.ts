@@ -200,6 +200,20 @@ describe('comment list', () => {
             expect.objectContaining({ taskId: 'task-1' }),
         )
     })
+
+    it.each([[['--limit', 'abc']], [['--all', '--limit', 'abc']]])(
+        'rejects %j before looking up the task',
+        async (flags) => {
+            const program = createProgram()
+
+            await expect(
+                program.parseAsync(['node', 'td', 'comment', 'list', 'id:task-1', ...flags]),
+            ).rejects.toMatchObject({ code: 'INVALID_LIMIT' })
+
+            expect(mockApi.getTask).not.toHaveBeenCalled()
+            expect(mockApi.getComments).not.toHaveBeenCalled()
+        },
+    )
 })
 
 describe('comment add --notify', () => {

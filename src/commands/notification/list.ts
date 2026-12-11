@@ -43,7 +43,7 @@ export async function listNotifications(options: ListOptions): Promise<void> {
 
     const totalCount = notifications.length
     const offset = options.offset ? parseInt(options.offset, 10) : 0
-    const limit = options.limit ? parseInt(options.limit, 10) : 10
+    const limit = options.limit ?? 10
     const hasMore = totalCount > offset + limit
     notifications = notifications.slice(offset, offset + limit)
     const nextOffset = offset + limit

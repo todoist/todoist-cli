@@ -2,6 +2,7 @@ import { Command, Option } from 'commander'
 import { getApi } from '../lib/api/core.js'
 import { withCaseInsensitiveChoices } from '../lib/completion.js'
 import { CURSOR_DESCRIPTION } from '../lib/constants.js'
+import { parseLimit } from '../lib/pagination.js'
 import { listTasksForProject, PRIORITY_CHOICES, type TaskListOptions } from '../lib/task-list.js'
 
 export function registerInboxCommand(program: Command): void {
@@ -15,7 +16,7 @@ export function registerInboxCommand(program: Command): void {
             ),
         )
         .option('--due <date>', 'Filter by due date (today, overdue, or YYYY-MM-DD)')
-        .option('--limit <n>', 'Limit number of results (default: 300)')
+        .option('--limit <n>', 'Limit number of results (default: 300)', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)
         .option('--all', 'Fetch all results (no limit)')
         .option('--json', 'Output as JSON')

@@ -4,6 +4,7 @@ import { CURSOR_DESCRIPTION } from '../../lib/constants.js'
 import { CliError } from '../../lib/errors.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
 import { parseOrderArg } from '../../lib/order.js'
+import { parseLimit } from '../../lib/pagination.js'
 import { showProjectActivityStats } from './activity-stats.js'
 import { analyzeHealth } from './analyze-health.js'
 import { archiveProject } from './archive.js'
@@ -53,7 +54,7 @@ Examples:
         .command('list')
         .description('List all projects, or search by name')
         .option('--search <query>', 'Search projects by name')
-        .option('--limit <n>', 'Limit number of results (default: 50)')
+        .option('--limit <n>', 'Limit number of results (default: 50)', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)
         .option('--all', 'Fetch all results (no limit)')
         .option('--personal', 'Show only personal projects')
@@ -383,7 +384,7 @@ Examples:
     project
         .command('archived')
         .description('List archived projects')
-        .option('--limit <n>', 'Limit number of results (default: 50)')
+        .option('--limit <n>', 'Limit number of results (default: 50)', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)
         .option('--all', 'Fetch all results (no limit)')
         .option('--json', 'Output as JSON')

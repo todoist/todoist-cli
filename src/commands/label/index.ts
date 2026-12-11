@@ -1,5 +1,6 @@
 import { Command } from 'commander'
 import { failWithUsage } from '../../lib/missing-argument.js'
+import { parseLimit } from '../../lib/pagination.js'
 import { browseLabel } from './browse.js'
 import { createLabel } from './create.js'
 import { deleteLabel } from './delete.js'
@@ -30,7 +31,7 @@ Examples:
     label
         .command('view [ref]', { isDefault: true })
         .description('View label details and tasks')
-        .option('--limit <n>', 'Limit number of results (default: 300)')
+        .option('--limit <n>', 'Limit number of results (default: 300)', parseLimit)
         .option('--all', 'Fetch all results (no limit)')
         .option('--json', 'Output as JSON')
         .option('--ndjson', 'Output as newline-delimited JSON')
@@ -49,7 +50,7 @@ Examples:
         .command('list')
         .description('List or search labels')
         .option('--search <term>', 'Search labels by name')
-        .option('--limit <n>', 'Limit number of results (default: 300)')
+        .option('--limit <n>', 'Limit number of results (default: 300)', parseLimit)
         .option('--all', 'Fetch all results (no limit)')
         .option('--json', 'Output as JSON')
         .option('--ndjson', 'Output as newline-delimited JSON')

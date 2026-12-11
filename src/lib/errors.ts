@@ -37,6 +37,7 @@ export type ErrorCode =
     | 'INVALID_GOAL'
     | 'INVALID_INPUT'
     | 'INVALID_JSON'
+    | 'INVALID_LIMIT'
     | 'INVALID_OPTIONS'
     | 'INVALID_ORDER'
     | 'INVALID_PRIORITY'

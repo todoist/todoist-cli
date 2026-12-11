@@ -45,11 +45,7 @@ export async function listReminders(
         taskId = task.id
     }
 
-    const targetLimit = options.all
-        ? Number.MAX_SAFE_INTEGER
-        : options.limit
-          ? parseInt(options.limit, 10)
-          : 200
+    const targetLimit = options.all ? Number.MAX_SAFE_INTEGER : (options.limit ?? 200)
 
     const args = taskId ? { taskId } : {}
     const fetchTime = !options.type || options.type === 'time'

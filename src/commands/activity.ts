@@ -19,7 +19,7 @@ import {
 import { CliError } from '../lib/errors.js'
 import type { Pagination } from '../lib/options.js'
 import { formatPaginatedJson, formatPaginatedNdjson } from '../lib/output.js'
-import { paginate } from '../lib/pagination.js'
+import { paginate, parseLimit } from '../lib/pagination.js'
 import { extractId, isIdRef, resolveProjectRef } from '../lib/refs.js'
 import { truncateForDisplay } from '../lib/text.js'
 
@@ -193,7 +193,7 @@ export function registerActivityCommand(program: Command): void {
         )
         .option('--project <name>', 'Filter by project')
         .option('--by <user>', 'Filter by initiator (use "me" for yourself)')
-        .option('--limit <n>', `Limit results (default: ${ACTIVITY_LIMIT})`)
+        .option('--limit <n>', `Limit results (default: ${ACTIVITY_LIMIT})`, parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)
         .option('--json', 'Output as JSON')
         .option('--ndjson', 'Output as newline-delimited JSON')
@@ -226,7 +226,7 @@ export function registerActivityCommand(program: Command): void {
 
             const { dateFrom, dateTo } = dateRangeIn(options.since, options.until, await timezone)
 
-            const targetLimit = options.limit ? parseInt(options.limit, 10) : ACTIVITY_LIMIT
+            const targetLimit = options.limit ?? ACTIVITY_LIMIT
 
             const { results: events, nextCursor } = await paginate(
                 async (cursor, limit) => {

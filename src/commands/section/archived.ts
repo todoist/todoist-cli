@@ -21,11 +21,7 @@ export async function listArchivedSections(
     const api = await getApi()
     const projectId = await resolveProjectId(api, projectRef)
 
-    const targetLimit = options.all
-        ? Number.MAX_SAFE_INTEGER
-        : options.limit
-          ? parseInt(options.limit, 10)
-          : LIMITS.sections
+    const targetLimit = options.all ? Number.MAX_SAFE_INTEGER : (options.limit ?? LIMITS.sections)
 
     const { results: sections, nextCursor } = await paginate(
         (cursor, limit) =>

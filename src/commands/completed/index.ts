@@ -1,5 +1,6 @@
 import { Command } from 'commander'
 import { CURSOR_DESCRIPTION } from '../../lib/constants.js'
+import { parseLimit } from '../../lib/pagination.js'
 import { listCompleted } from './list.js'
 
 export function registerCompletedCommand(program: Command): void {
@@ -22,7 +23,7 @@ Examples:
         .option('--since <date>', 'Start date (YYYY-MM-DD), default: today; max range: 3 months')
         .option('--until <date>', 'End date (YYYY-MM-DD), default: tomorrow; max range: 3 months')
         .option('--project <name>', 'Filter by project')
-        .option('--limit <n>', 'Limit number of results (default: 300)')
+        .option('--limit <n>', 'Limit number of results (default: 300)', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)
         .option('--all', 'Fetch all results (no limit)')
         .option('--json', 'Output as JSON')

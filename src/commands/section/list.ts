@@ -26,11 +26,7 @@ export async function listSections(
         projectId = await resolveProjectId(api, projectRef, { includeUnjoined: true })
     }
 
-    const targetLimit = options.all
-        ? Number.MAX_SAFE_INTEGER
-        : options.limit
-          ? parseInt(options.limit, 10)
-          : LIMITS.sections
+    const targetLimit = options.all ? Number.MAX_SAFE_INTEGER : (options.limit ?? LIMITS.sections)
 
     const { results: sections, nextCursor } = await paginate(
         (cursor, limit) =>

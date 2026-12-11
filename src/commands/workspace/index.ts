@@ -4,6 +4,7 @@ import { CURSOR_DESCRIPTION } from '../../lib/constants.js'
 import { CliError } from '../../lib/errors.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
 import type { PaginatedViewOptions } from '../../lib/options.js'
+import { parseLimit } from '../../lib/pagination.js'
 import { showWorkspaceActivity, type WorkspaceActivityOptions } from './activity.js'
 import { createWorkspace, type CreateWorkspaceOptions } from './create.js'
 import { deleteWorkspaceCommand } from './delete.js'
@@ -97,7 +98,7 @@ export function registerWorkspaceCommand(program: Command): void {
         .command('projects [ref]')
         .description('List projects in a workspace')
         .option('--workspace <ref>', 'Workspace name or id:xxx')
-        .option('--limit <n>', 'Limit number of results')
+        .option('--limit <n>', 'Limit number of results', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)
         .option('--all', 'Fetch all results (no limit)')
         .option('--json', 'Output as JSON')
@@ -132,7 +133,7 @@ export function registerWorkspaceCommand(program: Command): void {
                 [...WORKSPACE_ROLES],
             ),
         )
-        .option('--limit <n>', 'Limit number of results')
+        .option('--limit <n>', 'Limit number of results', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)
         .option('--all', 'Fetch all results (no limit)')
         .option('--json', 'Output as JSON')

@@ -7,7 +7,7 @@ export type ViewOptions = CoreListViewOptions & {
 }
 
 export type Pagination = {
-    limit?: string
+    limit?: number
     cursor?: string
 }
 

@@ -3,6 +3,7 @@ import { withCaseInsensitiveChoices } from '../../lib/completion.js'
 import { CURSOR_DESCRIPTION } from '../../lib/constants.js'
 import { CliError } from '../../lib/errors.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
+import { parseLimit } from '../../lib/pagination.js'
 import { PRIORITY_CHOICES } from '../../lib/task-list.js'
 import { taskListJsonSchema } from './add-many-input.js'
 import { type AddManyOptions, addManyTasks } from './add-many.js'
@@ -53,7 +54,7 @@ Examples:
         .option('--unassigned', 'Show only unassigned tasks')
         .option('--workspace <name>', 'Filter to tasks in workspace')
         .option('--personal', 'Filter to tasks in personal projects')
-        .option('--limit <n>', 'Limit number of results (default: 300)')
+        .option('--limit <n>', 'Limit number of results (default: 300)', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)
         .option('--all', 'Fetch all results (no limit)')
         .option('--json', 'Output as JSON')

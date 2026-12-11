@@ -344,26 +344,23 @@ describe('completed command', () => {
         expect(lines).toHaveLength(2)
     })
 
-    it('outputs NDJSON meta cursor when no tasks are returned', async () => {
+    it('rejects --limit 0 instead of echoing the cursor back with no tasks', async () => {
         const program = createProgram()
 
-        await program.parseAsync([
-            'node',
-            'td',
-            'completed',
-            '--ndjson',
-            '--limit',
-            '0',
-            '--cursor',
-            'cursor-123',
-        ])
+        await expect(
+            program.parseAsync([
+                'node',
+                'td',
+                'completed',
+                '--ndjson',
+                '--limit',
+                '0',
+                '--cursor',
+                'cursor-123',
+            ]),
+        ).rejects.toMatchObject({ code: 'INVALID_LIMIT' })
 
-        const output = consoleSpy.mock.calls[0][0]
-        const lines = output.split('\n')
-        expect(lines).toHaveLength(1)
-        const meta = JSON.parse(lines[0])
-        expect(meta._meta).toBe(true)
-        expect(meta.nextCursor).toBe('cursor-123')
+        expect(consoleSpy).not.toHaveBeenCalled()
         expect(mockApi.getCompletedTasksByCompletionDate).not.toHaveBeenCalled()
     })
 

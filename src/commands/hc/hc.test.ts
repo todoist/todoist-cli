@@ -693,6 +693,27 @@ describe('hc command', () => {
         expect(mockWriteConfig).not.toHaveBeenCalled()
     })
 
+    it.each(['abc', '0', '26', '1.5', '10abc'])(
+        'rejects hc search --limit %j before searching',
+        async (limit) => {
+            const program = createProgram()
+
+            await expect(
+                program.parseAsync([
+                    'node',
+                    'td',
+                    'hc',
+                    'search',
+                    'notifications',
+                    '--limit',
+                    limit,
+                ]),
+            ).rejects.toMatchObject({ code: 'INVALID_OPTIONS' })
+
+            expect(fetchSpy).not.toHaveBeenCalled()
+        },
+    )
+
     it('uses the configured default locale for hc search when --locale is omitted', async () => {
         mockReadConfig.mockResolvedValue({ hc: { defaultLocale: 'de' } })
         fetchSpy.mockResolvedValue(createJsonResponse({ results: [] }))

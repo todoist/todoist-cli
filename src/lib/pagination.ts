@@ -1,3 +1,5 @@
+import { CliError } from './errors.js'
+
 export interface PaginatedResult<T> {
     results: T[]
     nextCursor: string | null
@@ -46,3 +48,20 @@ export const LIMITS = {
     labels: 300,
     comments: 10,
 } as const
+
+/**
+ * Commander parser for `--limit`: pass it as the option's third argument so a
+ * bad value fails while the arguments are parsed, before any request. Throws
+ * `INVALID_LIMIT` unless the value is a positive whole number: a limit of zero,
+ * a negative one or one that is not a number would otherwise fetch nothing and
+ * report an empty list.
+ */
+export function parseLimit(value: string): number {
+    const n = Number(value)
+    if (!Number.isInteger(n) || n <= 0) {
+        throw new CliError('INVALID_LIMIT', `Invalid limit: "${value}"`, [
+            'Limit must be a positive integer',
+        ])
+    }
+    return n
+}

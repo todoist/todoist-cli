@@ -13,7 +13,7 @@ import {
     formatPaginatedNdjson,
     formatTaskRow,
 } from '../lib/output.js'
-import { LIMITS, paginate } from '../lib/pagination.js'
+import { LIMITS, paginate, parseLimit } from '../lib/pagination.js'
 import { fetchProjects, filterByWorkspaceOrPersonal } from '../lib/task-list.js'
 import { sortForDateView } from '../lib/task-sort.js'
 
@@ -27,11 +27,7 @@ export async function showToday(options: TodayOptions): Promise<void> {
     const outputMode = resolveOutputMode(options)
     const api = await getApi()
 
-    const targetLimit = options.all
-        ? Number.MAX_SAFE_INTEGER
-        : options.limit
-          ? parseInt(options.limit, 10)
-          : LIMITS.tasks
+    const targetLimit = options.all ? Number.MAX_SAFE_INTEGER : (options.limit ?? LIMITS.tasks)
 
     const baseQuery = 'today | overdue'
     const query = options.anyAssignee ? baseQuery : `(${baseQuery}) & (assigned to: me | !assigned)`
@@ -155,7 +151,7 @@ export function registerTodayCommand(program: Command): void {
     program
         .command('today')
         .description('Show tasks due today and overdue')
-        .option('--limit <n>', 'Limit number of results (default: 300)')
+        .option('--limit <n>', 'Limit number of results (default: 300)', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)
         .option('--all', 'Fetch all results (no limit)')
         .option('--any-assignee', 'Show tasks assigned to anyone (default: only me/unassigned)')

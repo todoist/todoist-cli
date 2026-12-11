@@ -18,11 +18,7 @@ export async function listArchivedProjects(options: PaginatedViewOptions): Promi
     const outputMode = resolveOutputMode(options)
     const api = await getApi()
 
-    const targetLimit = options.all
-        ? Number.MAX_SAFE_INTEGER
-        : options.limit
-          ? parseInt(options.limit, 10)
-          : LIMITS.projects
+    const targetLimit = options.all ? Number.MAX_SAFE_INTEGER : (options.limit ?? LIMITS.projects)
 
     const { results: projects, nextCursor } = await paginate(
         (cursor, limit) => api.getArchivedProjects({ cursor: cursor ?? undefined, limit }),

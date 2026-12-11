@@ -4,6 +4,7 @@ import { withCaseInsensitiveChoices } from '../../lib/completion.js'
 import { CURSOR_DESCRIPTION } from '../../lib/constants.js'
 import { CliError } from '../../lib/errors.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
+import { parseLimit } from '../../lib/pagination.js'
 import { exportProject, type ExportOptions } from '../project/export.js'
 import { importIntoProject, validateSourceOptions } from '../project/import.js'
 import { createTemplateFromCsv } from './create-from-csv.js'
@@ -39,7 +40,7 @@ To use a template, see:
         )
         .option('--category <slug>', 'Gallery category')
         .option('--locale <locale>', 'Language of gallery templates (default: en)')
-        .option('--limit <n>', 'Limit number of results (default: 50)')
+        .option('--limit <n>', 'Limit number of results (default: 50)', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)
         .option('--all', 'Fetch all results (no limit)')
         .option('--json', 'Output as JSON')

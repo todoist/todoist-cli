@@ -16,11 +16,7 @@ export async function listWorkspaceUsers(
     const workspace = await resolveWorkspaceRef(ref)
     const api = await getApi()
 
-    const targetLimit = options.all
-        ? Number.MAX_SAFE_INTEGER
-        : options.limit
-          ? parseInt(options.limit, 10)
-          : 50
+    const targetLimit = options.all ? Number.MAX_SAFE_INTEGER : (options.limit ?? 50)
 
     let roleFilter: Set<string> | null = null
     if (options.role) {

@@ -164,6 +164,23 @@ describe('template list, view, update and delete', () => {
             )
         })
 
+        it('passes --limit to the API', async () => {
+            await run('list', '--limit', '2')
+
+            expect(mockApi.getTemplates).toHaveBeenCalledWith(expect.objectContaining({ limit: 2 }))
+        })
+
+        it.each(['abc', '0', '-5', '1.5', '10abc', ''])(
+            'rejects --limit %j before calling the API',
+            async (limit) => {
+                await expect(run('list', '--limit', limit, '--json')).rejects.toMatchObject({
+                    code: 'INVALID_LIMIT',
+                })
+                expect(mockApi.getTemplates).not.toHaveBeenCalled()
+                expect(consoleSpy).not.toHaveBeenCalled()
+            },
+        )
+
         it('outputs essential fields with --json, and everything with --full', async () => {
             await run('list', '--json')
             const essential = JSON.parse(consoleSpy.mock.calls[0][0] as string)
