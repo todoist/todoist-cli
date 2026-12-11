@@ -142,7 +142,6 @@ export function createMockApi(overrides: Partial<TodoistApi> = {}): MockApi {
         }),
         // Templates
         exportProjectAsCsv: vi.fn().mockResolvedValue(''),
-        exportTemplateAsUrl: vi.fn().mockResolvedValue({ fileName: '', fileUrl: '' }),
         addProjectFromCsv: vi.fn().mockResolvedValue({
             status: 'ok',
             projectId: '',
