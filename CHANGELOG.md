@@ -1,3 +1,9 @@
+## [7.10.1](https://github.com/todoist/todoist-cli/compare/v7.10.0...v7.10.1) (2026-12-11)
+
+### Bug Fixes
+
+* reject a --limit that is not a positive whole number ([#752](https://github.com/todoist/todoist-cli/issues/752)) ([d4723d8](https://github.com/todoist/todoist-cli/commit/d4723d86dbeabf35c6d20c1c5630ca44cb8375ca))
+
 ## [7.10.0](https://github.com/todoist/todoist-cli/compare/v7.9.7...v7.10.0) (2026-12-09)
 
 ### Features
