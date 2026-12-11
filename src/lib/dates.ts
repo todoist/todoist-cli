@@ -1,21 +1,8 @@
+import { toIntlTimeZone } from '@todoist/sdk'
 import { addDays as addCalendarDays } from 'date-fns/addDays'
 import { format } from 'date-fns/format'
 import { parseISO } from 'date-fns/parseISO'
 import { CliError } from './errors.js'
-
-const TODOIST_FIXED_OFFSET = /^GMT ([+-])(\d{1,2}):(\d{2})$/
-
-/**
- * A Todoist account can use a fixed offset named like `GMT -6:00` or `GMT +5:30`. `Intl`
- * rejects that name, but accepts the same offset written as `-06:00`, so this rewrites it.
- * Any other name comes back as it is.
- */
-export function toIntlTimeZone(timeZone: string): string {
-    const match = TODOIST_FIXED_OFFSET.exec(timeZone)
-    if (!match) return timeZone
-    const [, sign, hours, minutes] = match
-    return `${sign}${hours.padStart(2, '0')}:${minutes}`
-}
 
 const FORMAT_OPTIONS = {
     day: { year: 'numeric', month: '2-digit', day: '2-digit' },

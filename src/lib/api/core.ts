@@ -6,13 +6,14 @@ import {
     TodoistApi,
     TodoistRequestError,
     TodoistSyncError,
+    toIntlTimeZone,
     User,
     WorkspaceProject,
     type DueDate,
 } from '@todoist/sdk'
 import { buildReloginCommand } from '../auth-flags.js'
 import { getAuthMetadata, resolveActiveUser } from '../auth.js'
-import { moveInstantToDay, toIntlTimeZone } from '../dates.js'
+import { moveInstantToDay } from '../dates.js'
 import { CliError, SyncCommandError } from '../errors.js'
 import { type AdditionalScopeFlag, oauthScopeFor } from '../oauth-scopes.js'
 import { ensureWriteAllowed, isMutatingApiMethod, isMutatingSyncPayload } from '../permissions.js'
