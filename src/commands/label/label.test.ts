@@ -1275,3 +1275,72 @@ describe('label --dry-run', () => {
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Would update label'))
     })
 })
+
+describe('label ref pagination', () => {
+    let mockApi: MockApi
+
+    beforeEach(() => {
+        vi.clearAllMocks()
+        mockApi = setupApiMock()
+    })
+
+    // Two pages of personal labels where the target lives only on page 2.
+    function mockTwoLabelPages() {
+        mockApi.getLabels
+            .mockResolvedValueOnce({
+                results: [{ id: 'label-1', name: 'page-one' }],
+                nextCursor: 'cursor-page-2',
+            })
+            .mockResolvedValueOnce({
+                results: [{ id: 'label-42', name: 'page-two' }],
+                nextCursor: null,
+            })
+    }
+
+    it('update resolves a target on the second page of personal labels', async () => {
+        const program = createProgram()
+        const consoleSpy = captureConsole()
+
+        mockTwoLabelPages()
+        mockApi.updateLabel.mockResolvedValue({ id: 'label-42', name: 'renamed' })
+
+        await program.parseAsync(['node', 'td', 'label', 'update', 'page-two', '--name', 'renamed'])
+
+        expect(mockApi.getLabels).toHaveBeenCalledTimes(2)
+        expect(mockApi.getLabels).toHaveBeenCalledWith(
+            expect.objectContaining({ cursor: 'cursor-page-2' }),
+        )
+        expect(mockApi.updateLabel).toHaveBeenCalledWith('label-42', { name: 'renamed' })
+        expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('@renamed'))
+    })
+
+    it('delete resolves an id target on the second page of personal labels', async () => {
+        const program = createProgram()
+        const consoleSpy = captureConsole()
+
+        mockTwoLabelPages()
+        mockApi.deleteLabel.mockResolvedValue(undefined)
+
+        await program.parseAsync(['node', 'td', 'label', 'delete', 'id:label-42', '--yes'])
+
+        expect(mockApi.getLabels).toHaveBeenCalledTimes(2)
+        expect(mockApi.deleteLabel).toHaveBeenCalledWith('label-42')
+        expect(consoleSpy).toHaveBeenCalledWith('Deleted: @page-two (id:label-42)')
+    })
+
+    it('view resolves a target on the second page of personal labels', async () => {
+        const program = createProgram()
+        captureConsole()
+
+        mockTwoLabelPages()
+        mockApi.getTasksByFilter.mockResolvedValue({ results: [], nextCursor: null })
+
+        await program.parseAsync(['node', 'td', 'label', 'view', 'page-two'])
+
+        expect(mockApi.getLabels).toHaveBeenCalledTimes(2)
+        expect(mockApi.getTasksByFilter).toHaveBeenCalledWith(
+            expect.objectContaining({ query: '@page-two' }),
+        )
+        expect(mockApi.getSharedLabels).not.toHaveBeenCalled()
+    })
+})

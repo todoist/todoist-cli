@@ -27,7 +27,10 @@ export async function resolveSharedLabelName(nameArg: string): Promise<string> {
 // resolveLabelNameForView() for view which only needs a name.
 export async function resolveLabelRef(nameOrId: string): Promise<Label> {
     const api = await getApi()
-    const { results: labels } = await api.getLabels()
+    const { results: labels } = await paginate(
+        (cursor, limit) => api.getLabels({ cursor: cursor ?? undefined, limit }),
+        { limit: Number.MAX_SAFE_INTEGER },
+    )
 
     if (parseTodoistUrl(nameOrId) || isIdRef(nameOrId)) {
         const id = lenientIdRef(nameOrId, 'label')
@@ -58,7 +61,10 @@ export interface ResolvedLabelForView {
 // personal label matches, since view only needs a name for the filter query.
 export async function resolveLabelNameForView(nameOrId: string): Promise<ResolvedLabelForView> {
     const api = await getApi()
-    const { results: labels } = await api.getLabels()
+    const { results: labels } = await paginate(
+        (cursor, limit) => api.getLabels({ cursor: cursor ?? undefined, limit }),
+        { limit: Number.MAX_SAFE_INTEGER },
+    )
 
     // URL or id: ref → must be a personal label (shared labels have no IDs)
     if (parseTodoistUrl(nameOrId) || isIdRef(nameOrId)) {
