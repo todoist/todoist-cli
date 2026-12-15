@@ -147,9 +147,11 @@ describe('view command', () => {
     it('routes label URL to label view', async () => {
         const program = createProgram()
 
-        mockApi.getLabels.mockResolvedValue({
-            results: [{ id: 'label1', name: 'urgent', color: 'red', isFavorite: false }],
-            nextCursor: null,
+        mockApi.getLabel.mockResolvedValue({
+            id: 'label1',
+            name: 'urgent',
+            color: 'red',
+            isFavorite: false,
         })
 
         await program.parseAsync([
@@ -159,7 +161,7 @@ describe('view command', () => {
             'https://app.todoist.com/app/label/urgent-label1',
         ])
 
-        expect(mockApi.getLabels).toHaveBeenCalled()
+        expect(mockApi.getLabel).toHaveBeenCalledWith('label1')
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('urgent'))
     })
 
