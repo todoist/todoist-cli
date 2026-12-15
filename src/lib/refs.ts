@@ -102,7 +102,8 @@ function isMissingIdError(error: unknown): boolean {
     )
 }
 
-function isNotFoundError(error: unknown): boolean {
+/** Whether a by-ID fetch got a 404, raw or as the API wrapper's `NOT_FOUND` error. */
+export function isNotFoundError(error: unknown): boolean {
     if (error instanceof CliError) return error.code === 'NOT_FOUND'
     return error instanceof TodoistRequestError && error.httpStatusCode === 404
 }

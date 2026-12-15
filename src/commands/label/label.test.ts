@@ -5,6 +5,7 @@ vi.mock('../../lib/api/core.js', () => ({
     getApi: vi.fn(),
 }))
 
+import { CliError } from '../../lib/errors.js'
 import { setupApiMock } from '../../test-support/api-mock.js'
 import { type MockApi } from '../../test-support/mock-api.js'
 import { registerLabelCommand } from './index.js'
@@ -526,14 +527,12 @@ describe('label delete', () => {
         const program = createProgram()
         const consoleSpy = captureConsole()
 
-        mockApi.getLabels.mockResolvedValue({
-            results: [{ id: 'label-123', name: 'urgent' }],
-            nextCursor: null,
-        })
+        mockApi.getLabel.mockResolvedValue({ id: 'label-123', name: 'urgent' })
         mockApi.deleteLabel.mockResolvedValue(undefined)
 
         await program.parseAsync(['node', 'td', 'label', 'delete', 'id:label-123', '--yes'])
 
+        expect(mockApi.getLabels).not.toHaveBeenCalled()
         expect(mockApi.deleteLabel).toHaveBeenCalledWith('label-123')
         expect(consoleSpy).toHaveBeenCalledWith('Deleted: @urgent (id:label-123)')
     })
@@ -655,10 +654,7 @@ describe('label update', () => {
         const program = createProgram()
         captureConsole()
 
-        mockApi.getLabels.mockResolvedValue({
-            results: [{ id: 'label-123', name: 'existing' }],
-            nextCursor: null,
-        })
+        mockApi.getLabel.mockResolvedValue({ id: 'label-123', name: 'existing' })
         mockApi.updateLabel.mockResolvedValue({
             id: 'label-123',
             name: 'existing',
@@ -745,10 +741,7 @@ describe('label URL resolution', () => {
         const program = createProgram()
         captureConsole()
 
-        mockApi.getLabels.mockResolvedValue({
-            results: [{ id: 'label1', name: 'urgent' }],
-            nextCursor: null,
-        })
+        mockApi.getLabel.mockResolvedValue({ id: 'label1', name: 'urgent' })
         mockApi.deleteLabel.mockResolvedValue(undefined)
 
         await program.parseAsync([
@@ -767,10 +760,7 @@ describe('label URL resolution', () => {
         const program = createProgram()
         captureConsole()
 
-        mockApi.getLabels.mockResolvedValue({
-            results: [{ id: 'label1', name: 'urgent' }],
-            nextCursor: null,
-        })
+        mockApi.getLabel.mockResolvedValue({ id: 'label1', name: 'urgent' })
         mockApi.updateLabel.mockResolvedValue({ id: 'label1', name: 'urgent', color: 'blue' })
 
         await program.parseAsync([
@@ -789,11 +779,6 @@ describe('label URL resolution', () => {
     it('throws entity type mismatch for task URL in label command', async () => {
         const program = createProgram()
 
-        mockApi.getLabels.mockResolvedValue({
-            results: [{ id: 'label-1', name: 'urgent' }],
-            nextCursor: null,
-        })
-
         await expect(
             program.parseAsync([
                 'node',
@@ -809,10 +794,7 @@ describe('label URL resolution', () => {
     it('throws LABEL_NOT_FOUND when URL ID does not match any label', async () => {
         const program = createProgram()
 
-        mockApi.getLabels.mockResolvedValue({
-            results: [{ id: 'label-1', name: 'urgent' }],
-            nextCursor: null,
-        })
+        mockApi.getLabel.mockRejectedValue(new CliError('NOT_FOUND', 'HTTP 404: Not Found'))
 
         await expect(
             program.parseAsync([
@@ -961,9 +943,11 @@ describe('label view', () => {
         const program = createProgram()
         const consoleSpy = captureConsole()
 
-        mockApi.getLabels.mockResolvedValue({
-            results: [{ id: 'label1', name: 'urgent', color: 'red', isFavorite: false }],
-            nextCursor: null,
+        mockApi.getLabel.mockResolvedValue({
+            id: 'label1',
+            name: 'urgent',
+            color: 'red',
+            isFavorite: false,
         })
 
         mockApi.getTasksByFilter.mockResolvedValue({
@@ -1273,5 +1257,60 @@ describe('label --dry-run', () => {
 
         expect(mockApi.updateLabel).not.toHaveBeenCalled()
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Would update label'))
+    })
+})
+
+describe('label ref pagination', () => {
+    let mockApi: MockApi
+
+    beforeEach(() => {
+        vi.clearAllMocks()
+        mockApi = setupApiMock()
+    })
+
+    // Two pages of personal labels where the target lives only on page 2.
+    function mockTwoLabelPages() {
+        mockApi.getLabels
+            .mockResolvedValueOnce({
+                results: [{ id: 'label-1', name: 'page-one' }],
+                nextCursor: 'cursor-page-2',
+            })
+            .mockResolvedValueOnce({
+                results: [{ id: 'label-42', name: 'page-two' }],
+                nextCursor: null,
+            })
+    }
+
+    it('update resolves a target on the second page of personal labels', async () => {
+        const program = createProgram()
+        const consoleSpy = captureConsole()
+
+        mockTwoLabelPages()
+        mockApi.updateLabel.mockResolvedValue({ id: 'label-42', name: 'renamed' })
+
+        await program.parseAsync(['node', 'td', 'label', 'update', 'page-two', '--name', 'renamed'])
+
+        expect(mockApi.getLabels).toHaveBeenCalledTimes(2)
+        expect(mockApi.getLabels).toHaveBeenCalledWith(
+            expect.objectContaining({ cursor: 'cursor-page-2' }),
+        )
+        expect(mockApi.updateLabel).toHaveBeenCalledWith('label-42', { name: 'renamed' })
+        expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('@renamed'))
+    })
+
+    it('view resolves a target on the second page of personal labels', async () => {
+        const program = createProgram()
+        captureConsole()
+
+        mockTwoLabelPages()
+        mockApi.getTasksByFilter.mockResolvedValue({ results: [], nextCursor: null })
+
+        await program.parseAsync(['node', 'td', 'label', 'view', 'page-two'])
+
+        expect(mockApi.getLabels).toHaveBeenCalledTimes(2)
+        expect(mockApi.getTasksByFilter).toHaveBeenCalledWith(
+            expect.objectContaining({ query: '@page-two' }),
+        )
+        expect(mockApi.getSharedLabels).not.toHaveBeenCalled()
     })
 })

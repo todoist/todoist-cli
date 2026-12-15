@@ -221,7 +221,8 @@ New subcommand? Copy a sibling in the target group, wire it in that group's
   `resolveTaskRef`, `resolveProjectRef`, `resolveProjectId`,
   `resolveSectionId`, `resolveParentTaskId`, `resolveWorkspaceRef`,
   `resolveFolderRef`, `resolveAppRef`, `resolveFromList`,
-  `getProjectIncludingUnjoined`, `parseTodoistUrl`, `classifyTodoistUrl`
+  `getProjectIncludingUnjoined`, `parseTodoistUrl`, `classifyTodoistUrl`,
+  `isNotFoundError`
 - **`reorder.ts`** — `validateReorderPlacement()` for shared
   `--before` / `--after` / `--position` validation.
 - **`urls.ts`** — `taskUrl`, `projectUrl`, `labelUrl`, `sectionUrl`,
