@@ -1,3 +1,9 @@
+## [7.10.3](https://github.com/todoist/todoist-cli/compare/v7.10.2...v7.10.3) (2026-12-15)
+
+### Bug Fixes
+
+* **label:** drain all pages when resolving label refs ([#756](https://github.com/todoist/todoist-cli/issues/756)) ([cdeea83](https://github.com/todoist/todoist-cli/commit/cdeea830ec713bf1047fb860683ca8da2656c688))
+
 ## [7.10.2](https://github.com/todoist/todoist-cli/compare/v7.10.1...v7.10.2) (2026-12-15)
 
 ### Bug Fixes
