@@ -88,41 +88,10 @@ describe('template', () => {
         expect(help).toContain('td project import <project> --from-template <id>')
     })
 
-    describe('export-url', () => {
-        it('displays file name and URL', async () => {
-            const program = createProgram()
-            mockApi.exportTemplateAsUrl.mockResolvedValue({
-                fileName: 'template.csv',
-                fileUrl: 'https://example.com/template.csv',
-            })
+    it('has no export-url command, so it cannot create a public link', () => {
+        const template = createProgram().commands.find((c) => c.name() === 'template')!
 
-            await program.parseAsync(['node', 'td', 'template', 'export-url', 'Work'])
-
-            expect(mockResolveProjectRef).toHaveBeenCalledWith(mockApi, 'Work')
-            expect(mockApi.exportTemplateAsUrl).toHaveBeenCalledWith({
-                projectId: fixtures.projects.work.id,
-                useRelativeDates: undefined,
-            })
-            expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('template.csv'))
-            expect(consoleSpy).toHaveBeenCalledWith(
-                expect.stringContaining('https://example.com/template.csv'),
-            )
-        })
-
-        it('outputs JSON with --json', async () => {
-            const program = createProgram()
-            mockApi.exportTemplateAsUrl.mockResolvedValue({
-                fileName: 'template.csv',
-                fileUrl: 'https://example.com/template.csv',
-            })
-
-            await program.parseAsync(['node', 'td', 'template', 'export-url', 'Work', '--json'])
-
-            const output = consoleSpy.mock.calls[0][0] as string
-            const parsed = JSON.parse(output)
-            expect(parsed.fileName).toBe('template.csv')
-            expect(parsed.fileUrl).toBe('https://example.com/template.csv')
-        })
+        expect(template.commands.map((c) => c.name())).not.toContain('export-url')
     })
 
     describe('create', () => {
