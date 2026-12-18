@@ -1,7 +1,12 @@
 import { getErrorMessage, printDryRun } from '@todoist/cli-core'
-import { type ColorKey, colors, isWorkspaceProject, type WorkspaceProject } from '@todoist/sdk'
+import {
+    type ColorKey,
+    colors,
+    isWorkspaceProject,
+    type TodoistApi,
+    type WorkspaceProject,
+} from '@todoist/sdk'
 import { getApi } from '../../lib/api/core.js'
-import { fetchWorkspaces } from '../../lib/api/workspaces.js'
 import { CliError } from '../../lib/errors.js'
 import { resolveProjectRef } from '../../lib/refs.js'
 import { printSavedTemplateResult } from '../template/helpers.js'
@@ -23,33 +28,40 @@ export const TEMPLATE_COLOR_KEYS: readonly string[] = colors.map((c) => c.key)
 
 type Sharing = { share: true } | { share: false; reason: string }
 
-const ROLE_UNREADABLE = "your role in its workspace couldn't be read"
+type WorkspaceRole = 'ADMIN' | 'MEMBER' | 'GUEST'
+
+/** The user's role in the workspace, or undefined when it can't be read. */
+async function readWorkspaceRole(
+    api: TodoistApi,
+    workspaceId: string,
+): Promise<WorkspaceRole | undefined> {
+    try {
+        const { role } = await api.getWorkspace(workspaceId)
+        return role === 'ADMIN' || role === 'MEMBER' || role === 'GUEST' ? role : undefined
+    } catch {
+        // The role decides only the default; failing to read it mustn't stop the save.
+        return undefined
+    }
+}
 
 /**
  * Whether a template saved to the project's workspace is shared with its members.
  * Like the app, it is unless the project is restricted (sharing would show its
  * tasks to members who weren't invited). It is shared only for a workspace admin
- * or member: not for a guest, or when the role can't be read.
+ * or member, not when the role can't be read.
  */
-async function decideSharing(project: WorkspaceProject, share?: boolean): Promise<Sharing> {
+function decideSharing(
+    project: WorkspaceProject,
+    role: WorkspaceRole | undefined,
+    share?: boolean,
+): Sharing {
     if (share === true) return { share: true }
     if (share === false) return { share: false, reason: '--no-share' }
     if (project.isInviteOnly || project.access?.visibility === 'restricted') {
         return { share: false, reason: 'the project is restricted' }
     }
-    let role: string | null | undefined
-    try {
-        const workspaces = await fetchWorkspaces()
-        role = workspaces.find((w) => w.id === project.workspaceId)?.role
-    } catch {
-        // The role decides only the default; failing to read it mustn't stop the save.
-        return { share: false, reason: ROLE_UNREADABLE }
-    }
     if (role === 'ADMIN' || role === 'MEMBER') return { share: true }
-    if (role === 'GUEST') {
-        return { share: false, reason: "you're a guest in its workspace" }
-    }
-    return { share: false, reason: ROLE_UNREADABLE }
+    return { share: false, reason: "your role in its workspace couldn't be read" }
 }
 
 export async function saveProjectAsTemplate(
@@ -77,9 +89,20 @@ export async function saveProjectAsTemplate(
         )
     }
 
+    const role = workspaceProject
+        ? await readWorkspaceRole(api, workspaceProject.workspaceId)
+        : undefined
+    if (role === 'GUEST') {
+        // As in the app, where a guest has no "Save as template".
+        throw new CliError(
+            'GUEST_NOT_ALLOWED',
+            "A guest of a workspace can't save its projects as templates",
+        )
+    }
+
     const toWorkspace = workspaceProject !== null && !options.personal
     const sharing: Sharing = toWorkspace
-        ? await decideSharing(workspaceProject, options.share)
+        ? decideSharing(workspaceProject, role, options.share)
         : { share: false, reason: 'personal template' }
 
     const name = options.name ?? project.name

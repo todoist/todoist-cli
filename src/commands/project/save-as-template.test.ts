@@ -5,10 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../lib/api/core.js', () => ({
     getApi: vi.fn(),
 }))
-vi.mock('../../lib/api/workspaces.js', () => ({
-    fetchWorkspaces: vi.fn(),
-}))
-import { fetchWorkspaces } from '../../lib/api/workspaces.js'
 import { resetGlobalArgs } from '../../lib/global-args.js'
 import { setupApiMock } from '../../test-support/api-mock.js'
 import { fixtures } from '../../test-support/fixtures.js'
@@ -51,7 +47,7 @@ describe('project save-as-template', () => {
         consoleSpy = captureConsole()
         givenProjects(fixtures.projects.work, fixtures.projects.workspaceProject)
         mockApi.saveProjectAsTemplate.mockResolvedValue(saved)
-        vi.mocked(fetchWorkspaces).mockResolvedValue([fixtures.workspaces.acme])
+        mockApi.getWorkspace.mockResolvedValue(fixtures.workspaces.acme)
     })
 
     it("defaults the name and color to the project's", async () => {
@@ -141,20 +137,15 @@ describe('project save-as-template', () => {
 
         it.each([
             {
-                label: 'the user is a guest of the workspace',
-                workspaces: [{ ...fixtures.workspaces.acme, role: 'GUEST' as const }],
-            },
-            { label: "the user's workspace isn't found", workspaces: [] },
-            {
                 label: "the user's role in the workspace is missing",
-                workspaces: [{ ...fixtures.workspaces.acme, role: null }],
+                workspace: { ...fixtures.workspaces.acme, role: null },
             },
             {
                 label: "the user's role in the workspace is unknown",
-                workspaces: [{ ...fixtures.workspaces.acme, role: 'OWNER' as unknown as 'ADMIN' }],
+                workspace: { ...fixtures.workspaces.acme, role: 'OWNER' as unknown as 'ADMIN' },
             },
-        ])("doesn't share when $label", async ({ workspaces }) => {
-            vi.mocked(fetchWorkspaces).mockResolvedValue(workspaces)
+        ])("doesn't share when $label", async ({ workspace }) => {
+            mockApi.getWorkspace.mockResolvedValue(workspace as typeof fixtures.workspaces.acme)
 
             await run(team.name, '--description', 'x')
 
@@ -165,7 +156,7 @@ describe('project save-as-template', () => {
         })
 
         it('still saves, unshared, when the role lookup fails', async () => {
-            vi.mocked(fetchWorkspaces).mockRejectedValue(new Error('Network error'))
+            mockApi.getWorkspace.mockRejectedValue(new Error('Network error'))
 
             await run(team.name, '--description', 'x')
 
@@ -176,18 +167,29 @@ describe('project save-as-template', () => {
             expect(consoleSpy).toHaveBeenCalledWith('Saved template: Work')
         })
 
-        it.each([
-            ['an invite-only project', { isInviteOnly: true }, []],
-            ['a guest', {}, [{ ...fixtures.workspaces.acme, role: 'GUEST' as const }]],
-        ])('shares with --share as %s', async (_, restriction, workspaces) => {
-            givenProjects({ ...team, ...restriction } as typeof team)
-            vi.mocked(fetchWorkspaces).mockResolvedValue(workspaces)
+        it('shares an invite-only project with --share', async () => {
+            givenProjects({ ...team, isInviteOnly: true } as typeof team)
 
             await run(team.name, '--description', 'x', '--share')
 
             expect(mockApi.updateTemplate).toHaveBeenCalledWith('UT_abc', {
                 sharedWithWorkspaceMembers: true,
             })
+        })
+
+        it.each([
+            ['by default', []],
+            ['with --personal', ['--personal']],
+            ['with --share', ['--share']],
+            ['in a dry run', ['--dry-run']],
+        ])("refuses a guest of the project's workspace %s", async (_, flags) => {
+            mockApi.getWorkspace.mockResolvedValue({ ...fixtures.workspaces.acme, role: 'GUEST' })
+
+            await expect(run(team.name, '--description', 'x', ...flags)).rejects.toMatchObject({
+                code: 'GUEST_NOT_ALLOWED',
+            })
+            expect(mockApi.getWorkspace).toHaveBeenCalledWith('ws-1')
+            expect(mockApi.saveProjectAsTemplate).not.toHaveBeenCalled()
         })
 
         it('rejects --personal with --share', async () => {
@@ -247,7 +249,6 @@ describe('project save-as-template', () => {
                 expect.objectContaining({ forWorkspace: false }),
             )
             expect(mockApi.updateTemplate).not.toHaveBeenCalled()
-            expect(fetchWorkspaces).not.toHaveBeenCalled()
         })
 
         it('rejects --personal with --for-workspace', async () => {
