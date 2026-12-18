@@ -1,6 +1,7 @@
 import { printDryRun } from '@todoist/cli-core'
-import { type ColorKey, colors, isWorkspaceProject } from '@todoist/sdk'
+import { type ColorKey, colors, isWorkspaceProject, type WorkspaceProject } from '@todoist/sdk'
 import { getApi } from '../../lib/api/core.js'
+import { fetchWorkspaces } from '../../lib/api/workspaces.js'
 import { CliError } from '../../lib/errors.js'
 import { resolveProjectRef } from '../../lib/refs.js'
 import { printSavedTemplateResult } from '../template/helpers.js'
@@ -11,6 +12,8 @@ export interface SaveAsTemplateOptions {
     description: string
     color?: ColorKey
     forWorkspace?: boolean
+    personal?: boolean
+    share?: boolean
     json?: boolean
     dryRun?: boolean
 }
@@ -18,20 +21,61 @@ export interface SaveAsTemplateOptions {
 /** The colors a template takes: the named colors, not a project's custom ones. */
 export const TEMPLATE_COLOR_KEYS: readonly string[] = colors.map((c) => c.key)
 
+type Sharing = { share: true } | { share: false; reason: string }
+
+/**
+ * Whether a template saved to the project's workspace is shared with its members.
+ * Like the app, it is unless the project is restricted (sharing would show its
+ * tasks to members who weren't invited) or the user is a guest of the workspace, or
+ * their role in it can't be read.
+ */
+async function decideSharing(project: WorkspaceProject, share?: boolean): Promise<Sharing> {
+    if (share === true) return { share: true }
+    if (share === false) return { share: false, reason: '--no-share' }
+    if (project.isInviteOnly || project.access?.visibility === 'restricted') {
+        return { share: false, reason: 'the project is restricted' }
+    }
+    const workspaces = await fetchWorkspaces()
+    const role = workspaces.find((w) => w.id === project.workspaceId)?.role
+    if (role === 'GUEST') {
+        return { share: false, reason: "you're a guest in its workspace" }
+    }
+    // Without a role, the user could be a guest: don't share by default.
+    if (!role) {
+        return { share: false, reason: "your role in its workspace couldn't be read" }
+    }
+    return { share: true }
+}
+
 export async function saveProjectAsTemplate(
     projectRef: string,
     options: SaveAsTemplateOptions,
 ): Promise<void> {
+    if (options.personal && options.forWorkspace) {
+        throw new CliError('CONFLICTING_OPTIONS', 'Use either --personal or --for-workspace')
+    }
+    if (options.personal && options.share) {
+        throw new CliError('CONFLICTING_OPTIONS', "A personal template can't be shared", [
+            'Drop --personal to save it to the workspace and share it.',
+        ])
+    }
+
     const api = await getApi()
     const project = await resolveProjectRef(api, projectRef)
+    const workspaceProject = isWorkspaceProject(project) ? project : null
 
-    if (options.forWorkspace && !isWorkspaceProject(project)) {
+    if (!workspaceProject && (options.forWorkspace || options.share)) {
         throw new CliError(
             'INVALID_OPTIONS',
-            '--for-workspace only applies to a workspace project',
-            ['Without it, the template is saved to your personal templates.'],
+            `${options.forWorkspace ? '--for-workspace' : '--share'} only applies to a workspace project`,
+            ['A personal project is saved to your personal templates.'],
         )
     }
+
+    const toWorkspace = workspaceProject !== null && !options.personal
+    const sharing: Sharing = toWorkspace
+        ? await decideSharing(workspaceProject, options.share)
+        : { share: false, reason: 'personal template' }
 
     const name = options.name ?? project.name
     // Default to the project's color, as the app does; a template only takes the named colors.
@@ -45,20 +89,44 @@ export async function saveProjectAsTemplate(
             Name: name,
             Description: options.description,
             Color: color,
-            Saved: options.forWorkspace
-                ? "to the project's workspace"
-                : 'to your personal templates',
+            Saved: toWorkspace ? "to the project's workspace" : 'to your personal templates',
+            'Shared with members': toWorkspace
+                ? sharing.share
+                    ? 'yes'
+                    : `no (${sharing.reason})`
+                : undefined,
         })
         return
     }
 
-    const template = await api.saveProjectAsTemplate({
+    const saved = await api.saveProjectAsTemplate({
         projectId: project.id,
         name,
         description: options.description,
         color,
-        forWorkspace: options.forWorkspace,
+        forWorkspace: toWorkspace,
     })
 
+    if (!sharing.share || saved.sharedWithWorkspaceMembers) {
+        printSavedTemplateResult(saved, options)
+        return
+    }
+
+    let template = saved
+    let shareError: unknown
+    try {
+        template = await api.updateTemplate(saved.id, { sharedWithWorkspaceMembers: true })
+    } catch (error) {
+        shareError = error
+    }
     printSavedTemplateResult(template, options)
+
+    if (shareError !== undefined) {
+        const reason = shareError instanceof Error ? shareError.message : String(shareError)
+        throw new CliError(
+            'PARTIAL_FAILURE',
+            `The template was saved but not shared with workspace members: ${reason}`,
+            [`Share it with: td template update ${saved.id} --share`],
+        )
+    }
 }
