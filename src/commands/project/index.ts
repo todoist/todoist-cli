@@ -288,7 +288,8 @@ Examples:
             'after',
             `
 A workspace project's template is saved to its workspace and shared with its
-members, unless the project is restricted or you're a guest of the workspace.
+members, unless the project is restricted, you're a guest of the workspace,
+or your role in it can't be read.
 A personal project's template is saved to your personal templates.
 
 Each run saves a new template. Delete one with td template delete <id>.

@@ -1,4 +1,4 @@
-import { printDryRun } from '@todoist/cli-core'
+import { getErrorMessage, printDryRun } from '@todoist/cli-core'
 import { type ColorKey, colors, isWorkspaceProject, type WorkspaceProject } from '@todoist/sdk'
 import { getApi } from '../../lib/api/core.js'
 import { fetchWorkspaces } from '../../lib/api/workspaces.js'
@@ -23,11 +23,13 @@ export const TEMPLATE_COLOR_KEYS: readonly string[] = colors.map((c) => c.key)
 
 type Sharing = { share: true } | { share: false; reason: string }
 
+const ROLE_UNREADABLE = "your role in its workspace couldn't be read"
+
 /**
  * Whether a template saved to the project's workspace is shared with its members.
  * Like the app, it is unless the project is restricted (sharing would show its
- * tasks to members who weren't invited) or the user is a guest of the workspace, or
- * their role in it can't be read.
+ * tasks to members who weren't invited). It is shared only for a workspace admin
+ * or member: not for a guest, or when the role can't be read.
  */
 async function decideSharing(project: WorkspaceProject, share?: boolean): Promise<Sharing> {
     if (share === true) return { share: true }
@@ -35,16 +37,19 @@ async function decideSharing(project: WorkspaceProject, share?: boolean): Promis
     if (project.isInviteOnly || project.access?.visibility === 'restricted') {
         return { share: false, reason: 'the project is restricted' }
     }
-    const workspaces = await fetchWorkspaces()
-    const role = workspaces.find((w) => w.id === project.workspaceId)?.role
+    let role: string | null | undefined
+    try {
+        const workspaces = await fetchWorkspaces()
+        role = workspaces.find((w) => w.id === project.workspaceId)?.role
+    } catch {
+        // The role decides only the default; failing to read it mustn't stop the save.
+        return { share: false, reason: ROLE_UNREADABLE }
+    }
+    if (role === 'ADMIN' || role === 'MEMBER') return { share: true }
     if (role === 'GUEST') {
         return { share: false, reason: "you're a guest in its workspace" }
     }
-    // Without a role, the user could be a guest: don't share by default.
-    if (!role) {
-        return { share: false, reason: "your role in its workspace couldn't be read" }
-    }
-    return { share: true }
+    return { share: false, reason: ROLE_UNREADABLE }
 }
 
 export async function saveProjectAsTemplate(
@@ -107,26 +112,35 @@ export async function saveProjectAsTemplate(
         forWorkspace: toWorkspace,
     })
 
-    if (!sharing.share || saved.sharedWithWorkspaceMembers) {
+    if (sharing.share === (saved.sharedWithWorkspaceMembers === true)) {
         printSavedTemplateResult(saved, options)
         return
     }
 
+    // Share it, or unshare it if the API saved it shared against the decision.
     let template = saved
-    let shareError: unknown
+    let updateError: unknown
     try {
-        template = await api.updateTemplate(saved.id, { sharedWithWorkspaceMembers: true })
+        template = await api.updateTemplate(saved.id, {
+            sharedWithWorkspaceMembers: sharing.share,
+        })
     } catch (error) {
-        shareError = error
+        updateError = error
     }
     printSavedTemplateResult(template, options)
 
-    if (shareError !== undefined) {
-        const reason = shareError instanceof Error ? shareError.message : String(shareError)
-        throw new CliError(
-            'PARTIAL_FAILURE',
-            `The template was saved but not shared with workspace members: ${reason}`,
-            [`Share it with: td template update ${saved.id} --share`],
-        )
+    if (updateError !== undefined) {
+        const reason = getErrorMessage(updateError)
+        throw sharing.share
+            ? new CliError(
+                  'PARTIAL_FAILURE',
+                  `The template was saved but not shared with workspace members: ${reason}`,
+                  [`Share it with: td template update ${saved.id} --share`],
+              )
+            : new CliError(
+                  'PARTIAL_FAILURE',
+                  `The template was saved but is still shared with workspace members: ${reason}`,
+                  [`Stop sharing it with: td template update ${saved.id} --no-share`],
+              )
     }
 }
