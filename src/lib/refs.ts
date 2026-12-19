@@ -475,6 +475,11 @@ export async function getProjectIncludingUnjoined(api: TodoistApi, id: string): 
     }
 }
 
+/** Whether this is the user's Inbox. */
+export function isInboxProject(project: Project): boolean {
+    return 'inboxProject' in project && project.inboxProject === true
+}
+
 /** Whether this is a workspace project the user hasn't joined (its `role` is `null`). */
 export function isUnjoinedProject(project: Project): boolean {
     return isWorkspaceProject(project) && project.role === null

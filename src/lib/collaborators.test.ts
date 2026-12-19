@@ -128,15 +128,19 @@ describe('resolveAssigneeIds', () => {
     })
 
     it.each([
-        [fixtures.projects.work, 'Cannot assign tasks in non-shared projects.'],
+        [fixtures.projects.work, 'Cannot assign tasks in non-shared projects.', undefined],
         [
             { ...fixtures.projects.work, inboxProject: true },
             'Tasks in the Inbox cannot have assignees: the Inbox cannot be shared.',
+            [
+                'Use a shared project instead: --project <shared project> for a new task, or td task move <ref> --project <shared project> for an existing one',
+            ],
         ],
-    ])('rejects a name in a project nobody else is in: %#', async (project, message) => {
+    ])('rejects a name in a project nobody else is in: %#', async (project, message, hints) => {
         await expect(resolveAssigneeIds(api, ['Alice Example'], project)).rejects.toMatchObject({
             code: 'NOT_SHARED',
             message,
+            hints,
         })
     })
 })
