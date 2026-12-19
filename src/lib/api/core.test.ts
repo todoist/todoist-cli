@@ -423,6 +423,17 @@ describe('wrapApiError → project insights refusals', () => {
             hints: [PRO_OR_BUSINESS],
         },
         {
+            method: 'analyzeProjectHealth',
+            status: 403,
+            body: {
+                error: 'Project insights are not available on your current plan',
+                error_tag: 'FORBIDDEN',
+            },
+            code: 'PREMIUM_REQUIRED',
+            message: 'Project insights are not available on your current plan',
+            hints: ['Project health needs a workspace project on a Business plan'],
+        },
+        {
             method: 'getWorkspaceInsights',
             status: 403,
             body: {
