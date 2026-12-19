@@ -345,10 +345,15 @@ export async function listTasksForProject(
             : options.filter
         : builtFilter
 
+    // A section or parent task names its project without the caller resolving it.
+    if (filterQuery && projectId && !project) {
+        project = await getProjectIncludingUnjoined(api, projectId)
+    }
+
     if (filterQuery && project && isUnjoinedProject(project)) {
         throw new CliError(
             'CONFLICTING_OPTIONS',
-            `Filter flags can't be combined with --project for a workspace project you haven't joined: Todoist's filter search only covers joined projects.`,
+            `Filter flags can't be combined with a workspace project you haven't joined: Todoist's filter search only covers joined projects.`,
             [
                 `List all its tasks without them: td task list --project id:${project.id}`,
                 `Or join the project first: td project join id:${project.id}`,

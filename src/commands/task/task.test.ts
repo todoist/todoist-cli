@@ -1790,15 +1790,29 @@ describe('task list scoped to a project, section or parent', () => {
         )
     })
 
-    it('fails rather than list a filter match outside the project', async () => {
+    it('refuses a section outside --project', async () => {
+        mockApi.getSection.mockResolvedValue({ ...fixtures.sections.planning, projectId: 'proj-1' })
+
+        await expect(
+            listTasks('--project', 'id:proj-work', '--section', 'id:sec-1'),
+        ).rejects.toHaveProperty('code', 'SECTION_NOT_FOUND')
+        expect(mockApi.getTasks).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        [['--project', 'id:proj-work'], { projectId: 'proj-other' }],
+        [['--section', 'id:sec-1'], { sectionId: 'sec-other' }],
+        [['--parent', 'id:task-parent'], { parentId: 'task-other' }],
+    ])('fails rather than list a filter match outside %j', async (args, outside) => {
         mockApi.getTasksByFilter.mockResolvedValue({
-            results: [{ ...workTask, projectId: 'proj-other' }],
+            results: [{ ...workTask, ...outside }],
             nextCursor: null,
         })
 
-        await expect(
-            listTasks('--project', 'id:proj-work', '--filter', 'search: milk'),
-        ).rejects.toHaveProperty('code', 'FILTER_SCOPE_IGNORED')
+        await expect(listTasks(...args, '--filter', 'search: milk')).rejects.toHaveProperty(
+            'code',
+            'FILTER_SCOPE_IGNORED',
+        )
     })
 })
 
@@ -1867,6 +1881,28 @@ describe('task commands on a workspace project the user has not joined', () => {
             expect(mockApi.getTasksByFilter).not.toHaveBeenCalled()
         },
     )
+
+    it('task list --section refuses filter flags for a section of it', async () => {
+        mockApi.getSection.mockResolvedValue({
+            ...fixtures.sections.planning,
+            id: 'sec-u',
+            projectId: 'unjoined1',
+        })
+
+        await expect(
+            createProgram().parseAsync([
+                'node',
+                'td',
+                'task',
+                'list',
+                '--section',
+                'id:sec-u',
+                '--priority',
+                'p1',
+            ]),
+        ).rejects.toHaveProperty('code', 'CONFLICTING_OPTIONS')
+        expect(mockApi.getTasksByFilter).not.toHaveBeenCalled()
+    })
 
     it('task list --project --json lists its tasks', async () => {
         const consoleSpy = captureConsole()
