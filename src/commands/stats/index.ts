@@ -20,12 +20,12 @@ export function registerStatsCommand(program: Command): void {
         .option(
             '--daily <n>',
             'Set daily goal (tasks per day)',
-            wholeNumberParser('INVALID_GOAL', 'daily goal', GOAL_HINT),
+            wholeNumberParser({ code: 'INVALID_GOAL', name: 'daily goal', hint: GOAL_HINT }),
         )
         .option(
             '--weekly <n>',
             'Set weekly goal (tasks per week)',
-            wholeNumberParser('INVALID_GOAL', 'weekly goal', GOAL_HINT),
+            wholeNumberParser({ code: 'INVALID_GOAL', name: 'weekly goal', hint: GOAL_HINT }),
         )
         .option('--dry-run', 'Preview what would happen without executing')
         .action(goalsCommand)

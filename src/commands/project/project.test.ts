@@ -2740,7 +2740,7 @@ describe('project activity-stats', () => {
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('40'))
     })
 
-    it('rejects invalid --weeks values', async () => {
+    it.each(['foo', '15', '1.5'])('rejects --weeks %j', async (weeks) => {
         const program = createProgram()
 
         mockApi.getProjects.mockResolvedValue({
@@ -2756,21 +2756,10 @@ describe('project activity-stats', () => {
                 'activity-stats',
                 'Work',
                 '--weeks',
-                'foo',
+                weeks,
             ]),
         ).rejects.toHaveProperty('code', 'INVALID_WEEKS')
-
-        await expect(
-            program.parseAsync([
-                'node',
-                'td',
-                'project',
-                'activity-stats',
-                'Work',
-                '--weeks',
-                '15',
-            ]),
-        ).rejects.toHaveProperty('code', 'INVALID_WEEKS')
+        expect(mockApi.getProjectActivityStats).not.toHaveBeenCalled()
     })
 
     it('outputs JSON with --json', async () => {

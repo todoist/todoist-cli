@@ -65,11 +65,11 @@ export function registerSettingsCommand(program: Command): void {
         .option(
             '--auto-reminder <min>',
             'Default reminder minutes (0 to disable)',
-            wholeNumberParser(
-                'INVALID_AUTO_REMINDER',
-                'auto reminder',
-                'Use a whole number of minutes, such as 60 for an hour',
-            ),
+            wholeNumberParser({
+                code: 'INVALID_AUTO_REMINDER',
+                name: 'auto reminder',
+                hint: 'Use a whole number of minutes, such as 60 for an hour',
+            }),
         )
         .addOption(
             withCaseInsensitiveChoices(
