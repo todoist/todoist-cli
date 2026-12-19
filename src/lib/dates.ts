@@ -76,7 +76,15 @@ const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
  * not read as a date.
  */
 const PADDED_DATE_PATTERN =
-    /^(\d{4})-?(\d{2})-?(\d{2})T(?:00:?00(?::?00(?:\.0+)?)?|(23:?59)(?::?59(?:\.\d+)?)?)(?:Z|[+-]\d{2}(?::?\d{2})?)?$/i
+    /^(\d{4})-?(\d{2})-?(\d{2})T(?:00:?00(?::?00(?:\.0+)?)?|(23:?59)(?::?59(?:\.\d+)?)?)(Z|[+-]\d{2}(?::?\d{2})?)?$/i
+
+/** Whether a UTC offset (`Z`, `+01`, `+0530`, `-08:00`) is one a clock can have: up to 14 hours. */
+function isValidOffset(offset: string | undefined): boolean {
+    const match = offset && /^[+-](\d{2}):?(\d{2})?$/.exec(offset)
+    if (!match) return true
+    const [, hours, minutes = '00'] = match
+    return Number(hours) <= 14 && Number(minutes) <= 59
+}
 
 export type DateFlag = {
     /** The day, as `YYYY-MM-DD`. */
@@ -97,13 +105,14 @@ export function parseDateOption(value: string, option: '--since' | '--until'): D
         ])
     }
 
-    const [, yearString, monthString, dayString, endOfDay] = match
+    const [, yearString, monthString, dayString, endOfDay, offset] = match
     const year = Number(yearString)
     const month = Number(monthString)
     const day = Number(dayString)
     const parsed = new Date(Date.UTC(year, month - 1, day))
 
     if (
+        !isValidOffset(offset) ||
         parsed.getUTCFullYear() !== year ||
         parsed.getUTCMonth() !== month - 1 ||
         parsed.getUTCDate() !== day

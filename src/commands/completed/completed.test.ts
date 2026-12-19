@@ -254,6 +254,22 @@ describe('completed command', () => {
         expect(mockApi.getCompletedTasksByCompletionDate).not.toHaveBeenCalled()
     })
 
+    it('quotes the flags as given when the range is backwards', async () => {
+        await expect(
+            createProgram().parseAsync([
+                'node',
+                'td',
+                'completed',
+                '--since',
+                '2026-08-08',
+                '--until',
+                '2026-08-07T23:59:59Z',
+            ]),
+        ).rejects.toMatchObject({
+            hints: ['Received --since 2026-08-08 --until 2026-08-07T23:59:59Z'],
+        })
+    })
+
     it('shows "No completed tasks" when empty', async () => {
         const program = createProgram()
 

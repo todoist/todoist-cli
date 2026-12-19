@@ -272,8 +272,8 @@ New subcommand? Copy a sibling in the target group, wire it in that group's
 - **`logger.ts`** — verbose levels 0–4, `initializeLogger`
 - **`dates.ts` / `duration.ts`** — date filters, `"2h30m"` parsing/formatting;
   `parseLocalDate` (strict ISO, bare = local time) and `parseDurationMs` (`30m`/`2h`/`1d`)
-  for the `status set` expiry flags; `parseDateOption` checks `YYYY-MM-DD` `--since`/`--until`
-  values. Days are the account's (see AGENTS.md): `formatDateInTimezone(new Date(), timezone)`
+  for the `status set` expiry flags; `parseDateOption` reads a `--since`/`--until` value
+  as a day, from `YYYY-MM-DD` or a timestamp at the start or end of the day. Days are the account's (see AGENTS.md): `formatDateInTimezone(new Date(), timezone)`
   is the account's today, `dueDateDay` the day a `due.date` falls on, `startOfDayInTimezone`
   the instant an account day begins (for `--since`/`--until` style ranges), `addDays` calendar
   arithmetic, `formatDateHeader` the Overdue/Today/Tomorrow heading, `formatDateTime` a

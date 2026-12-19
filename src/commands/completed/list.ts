@@ -42,7 +42,7 @@ function readCompletionDateRange(
 
     if (rangeDays <= 0) {
         throw new CliError('INVALID_DATE_RANGE', '--until must be later than --since', [
-            `Received --since ${since} --until ${until}`,
+            `Received --since ${sinceFlag} --until ${untilFlag}`,
         ])
     }
 
