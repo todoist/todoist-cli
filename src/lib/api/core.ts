@@ -278,6 +278,12 @@ const METHOD_REQUIRED_FLAG: Record<string, AdditionalScopeFlag> = {
 const STANDARD_REMEDIATION =
     'Re-authenticate with `td auth login` (or `td auth login --read-only`) to refresh your token with the standard scopes.'
 
+const FILTER_QUERY_HINTS = [
+    'Join conditions with & (and), | (or) and ! (not), never the words AND, OR or NOT, and close every parenthesis',
+    'Name a project with # and a label with @, as in "#Inbox" or "@urgent"',
+    'Filters find active tasks only: use td completed list for finished ones',
+]
+
 const PREMIUM_HINT =
     'This needs a paid Todoist plan. Upgrade, or leave out the option that needs it.'
 
@@ -378,6 +384,13 @@ async function toCliError(error: unknown, methodName?: string): Promise<Error> {
         }
         if (status === 404) {
             return new CliError('NOT_FOUND', error.message)
+        }
+        if (getErrorTag(error) === 'INVALID_SEARCH_QUERY') {
+            return new CliError(
+                'INVALID_FILTER_QUERY',
+                describeRequestError(error) || error.message,
+                FILTER_QUERY_HINTS,
+            )
         }
         if (status === 429) {
             return new CliError('RATE_LIMITED', error.message, ['Wait a moment and retry'])

@@ -17,6 +17,7 @@ import {
 import { fetchWorkspaces } from '../../lib/api/workspaces.js'
 import { CollaboratorCache, formatAssignee } from '../../lib/collaborators.js'
 import { CliError } from '../../lib/errors.js'
+import { splitFilterQueries } from '../../lib/filter-query.js'
 import { getLogger } from '../../lib/logger.js'
 import type { PaginatedViewOptions } from '../../lib/options.js'
 import {
@@ -60,34 +61,6 @@ interface FilterSection {
 }
 
 const FILTER_SECTION_CONCURRENCY = 6
-
-/**
- * Split Todoist's multi-list filter syntax without reimplementing its query parser.
- * Todoist defines each unescaped comma as a list separator and uses backslashes
- * to escape special characters. Preserve those escapes for the API subqueries.
- */
-export function splitFilterQueries(query: string): string[] {
-    const sections: string[] = []
-    let current = ''
-    let escaped = false
-
-    for (const character of query) {
-        if (character === ',' && !escaped) {
-            const section = current.trim()
-            if (section) sections.push(section)
-            current = ''
-            continue
-        }
-
-        current += character
-        escaped = character === '\\' ? !escaped : false
-    }
-
-    const section = current.trim()
-    if (section) sections.push(section)
-
-    return sections.length > 0 ? sections : [query]
-}
 
 function formatFilterSectionsJson(
     sections: FilterSection[],

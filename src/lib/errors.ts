@@ -35,6 +35,7 @@ export type ErrorCode =
     | 'INVALID_DATE_FORMAT'
     | 'INVALID_DAY'
     | 'INVALID_DURATION'
+    | 'INVALID_FILTER_QUERY'
     | 'INVALID_GOAL'
     | 'INVALID_INPUT'
     | 'INVALID_JSON'

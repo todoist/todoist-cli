@@ -35,7 +35,6 @@ import { setupApiMock } from '../../test-support/api-mock.js'
 import { fixtures, makeFilter } from '../../test-support/fixtures.js'
 import { type MockApi } from '../../test-support/mock-api.js'
 import { registerFilterCommand } from './index.js'
-import { splitFilterQueries } from './view.js'
 
 const mockFetchFilters = vi.mocked(fetchFilters)
 const mockAccountTimezone = vi.mocked(getAccountTimezone)
@@ -47,24 +46,6 @@ const mockDeleteFilter = vi.mocked(deleteFilter)
 function createProgram() {
     return createTestProgram(registerFilterCommand)
 }
-
-describe('splitFilterQueries', () => {
-    it('ignores empty filter sections', () => {
-        expect(splitFilterQueries('today,,  , tomorrow')).toEqual(['today', 'tomorrow'])
-    })
-
-    it('only splits commas preceded by an even number of backslashes', () => {
-        expect(splitFilterQueries(String.raw`#Research\, Inc, today`)).toEqual([
-            String.raw`#Research\, Inc`,
-            'today',
-        ])
-        expect(splitFilterQueries(String.raw`#Research\\, Inc, today`)).toEqual([
-            String.raw`#Research\\`,
-            'Inc',
-            'today',
-        ])
-    })
-})
 
 describe('filter list', () => {
     beforeEach(() => {

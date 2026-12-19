@@ -2634,6 +2634,27 @@ describe('task list --filter', () => {
             }),
         )
     })
+
+    it('searches a comma-separated list as one query beside the other flags', async () => {
+        captureConsole()
+        mockApi.getTasksByFilter.mockResolvedValue({ results: [], nextCursor: null })
+
+        await createProgram().parseAsync([
+            'node',
+            'td',
+            'task',
+            'list',
+            '--filter',
+            'today, overdue',
+            '--priority',
+            'p1',
+            '--json',
+        ])
+
+        expect(mockApi.getTasksByFilter).toHaveBeenCalledWith(
+            expect.objectContaining({ query: '((today) | (overdue)) & (p1)' }),
+        )
+    })
 })
 
 describe('task browse', () => {
