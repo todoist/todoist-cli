@@ -394,6 +394,19 @@ describe('settings update', () => {
         expect(mockUpdateUserSettings).toHaveBeenCalledWith({ autoReminder: 60 })
     })
 
+    it.each([
+        ['a duration', '1h'],
+        ['a fraction', '7.5'],
+        ['trailing text', '30min'],
+    ])('rejects %s instead of saving a different auto reminder', async (_, value) => {
+        const program = createProgram()
+
+        await expect(
+            program.parseAsync(['node', 'td', 'settings', 'update', '--auto-reminder', value]),
+        ).rejects.toMatchObject({ code: 'INVALID_AUTO_REMINDER' })
+        expect(mockUpdateUserSettings).not.toHaveBeenCalled()
+    })
+
     it('updates notification settings', async () => {
         const program = createProgram()
         captureConsole()

@@ -39,9 +39,11 @@ export async function updateSettings(options: UpdateOptions): Promise<void> {
         args.theme = parseTheme(options.theme)
     }
     if (options.autoReminder !== undefined) {
-        const minutes = parseInt(options.autoReminder, 10)
-        if (Number.isNaN(minutes) || minutes < 0) {
-            throw new CliError('INVALID_AUTO_REMINDER', 'Auto reminder must be >= 0 minutes.')
+        const minutes = Number(options.autoReminder)
+        if (!/^\d+$/.test(options.autoReminder) || !Number.isSafeInteger(minutes)) {
+            throw new CliError('INVALID_AUTO_REMINDER', 'Auto reminder must be >= 0 minutes.', [
+                'Use a whole number of minutes, such as 60 for an hour',
+            ])
         }
         args.autoReminder = minutes
     }

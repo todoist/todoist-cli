@@ -20,17 +20,21 @@ export async function goalsCommand(options: GoalsOptions, command: Command): Pro
     const args: Parameters<typeof updateGoals>[0] = {}
 
     if (options.daily !== undefined) {
-        const daily = parseInt(options.daily, 10)
-        if (Number.isNaN(daily) || daily < 0) {
-            throw new CliError('INVALID_GOAL', 'Daily goal must be a non-negative number.')
+        const daily = Number(options.daily)
+        if (!/^\d+$/.test(options.daily) || !Number.isSafeInteger(daily)) {
+            throw new CliError('INVALID_GOAL', 'Daily goal must be a non-negative number.', [
+                'Use a whole number of tasks, such as 5',
+            ])
         }
         args.dailyGoal = daily
     }
 
     if (options.weekly !== undefined) {
-        const weekly = parseInt(options.weekly, 10)
-        if (Number.isNaN(weekly) || weekly < 0) {
-            throw new CliError('INVALID_GOAL', 'Weekly goal must be a non-negative number.')
+        const weekly = Number(options.weekly)
+        if (!/^\d+$/.test(options.weekly) || !Number.isSafeInteger(weekly)) {
+            throw new CliError('INVALID_GOAL', 'Weekly goal must be a non-negative number.', [
+                'Use a whole number of tasks, such as 5',
+            ])
         }
         args.weeklyGoal = weekly
     }

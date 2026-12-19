@@ -222,6 +222,19 @@ describe('stats goals', () => {
             program.parseAsync(['node', 'td', 'stats', 'goals', '--daily', '-5']),
         ).rejects.toThrow('non-negative number')
     })
+
+    it.each([
+        ['a fraction', '--daily', '2.5'],
+        ['trailing text', '--daily', '5tasks'],
+        ['an exponent', '--weekly', '1e2'],
+    ])('rejects %s instead of saving a different goal', async (_, flag, value) => {
+        const program = createProgram()
+
+        await expect(
+            program.parseAsync(['node', 'td', 'stats', 'goals', flag, value]),
+        ).rejects.toMatchObject({ code: 'INVALID_GOAL' })
+        expect(mockUpdateGoals).not.toHaveBeenCalled()
+    })
 })
 
 describe('stats vacation', () => {
