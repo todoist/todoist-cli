@@ -8,6 +8,7 @@ vi.mock('../lib/api/core.js', () => ({
 }))
 
 import { getAccountTimezone, getCurrentUserId } from '../lib/api/core.js'
+import { CliError } from '../lib/errors.js'
 import { setupApiMock } from '../test-support/api-mock.js'
 import { fixtures } from '../test-support/fixtures.js'
 import { type MockApi, mockUnjoinedProject } from '../test-support/mock-api.js'
@@ -205,6 +206,75 @@ describe('activity command', () => {
                 expect(printed()).toContain('2025-01-11T02:00:00.000Z')
             },
         )
+    })
+
+    describe("--since older than the plan's history", () => {
+        const HISTORY_LIMIT = new CliError(
+            'PREMIUM_REQUIRED',
+            "Premium only feature — Activity older than the plan's history limit is a premium only feature",
+        )
+        const KEPT_EVENT = {
+            id: 'event-1',
+            objectType: 'task',
+            objectId: 'task-1',
+            eventType: 'completed',
+            eventDate: new Date('2025-01-10T14:30:00Z'),
+            parentProjectId: null,
+            parentItemId: null,
+            initiatorId: 'user-1',
+            extraData: { content: 'Buy groceries' },
+        }
+
+        function runActivity() {
+            return createProgram().parseAsync([
+                'node',
+                'td',
+                'activity',
+                '--since',
+                '2024-06-01',
+                '--until',
+                '2025-01-10',
+                '--json',
+            ])
+        }
+
+        it('lists the activity the plan keeps and says older activity needs an upgrade', async () => {
+            const stderr = captureConsole('error')
+            mockApi.getActivityLogs
+                .mockRejectedValueOnce(HISTORY_LIMIT)
+                .mockResolvedValueOnce({ results: [KEPT_EVENT], nextCursor: null })
+
+            await runActivity()
+
+            expect(mockApi.getActivityLogs).toHaveBeenLastCalledWith(
+                expect.objectContaining({ dateFrom: undefined, dateTo: '2025-01-11T00:00:00Z' }),
+            )
+            expect(JSON.parse(consoleSpy.mock.calls[0][0]).results).toHaveLength(1)
+            expect(stderr).toHaveBeenCalledWith(
+                expect.stringContaining('Older activity needs a plan upgrade'),
+            )
+        })
+
+        it("says retrying won't help when all of the range is too old", async () => {
+            mockApi.getActivityLogs.mockRejectedValue(HISTORY_LIMIT)
+
+            await expect(runActivity()).rejects.toMatchObject({
+                code: 'PREMIUM_REQUIRED',
+                hints: [expect.stringContaining("retrying won't help")],
+            })
+            expect(mockApi.getActivityLogs).toHaveBeenCalledTimes(2)
+        })
+
+        it('does not retry other refusals', async () => {
+            const noActivityLog = new CliError(
+                'PREMIUM_REQUIRED',
+                'Premium only feature — Activity log is a premium only feature',
+            )
+            mockApi.getActivityLogs.mockRejectedValue(noActivityLog)
+
+            await expect(runActivity()).rejects.toBe(noActivityLog)
+            expect(mockApi.getActivityLogs).toHaveBeenCalledTimes(1)
+        })
     })
 
     describe('--since and --until', () => {
