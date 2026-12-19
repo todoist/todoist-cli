@@ -150,27 +150,56 @@ describe('completed command', () => {
         )
     })
 
-    it('rejects date ranges longer than the API maximum', async () => {
-        const program = createProgram()
+    it.each([
+        ['2026-01-01', '2026-08-06', '2026-05-06', '2026-08-06'],
+        [
+            '2026-01-01T08:00:00Z',
+            '2026-08-06T09:30:00+01:00',
+            '2026-05-06T09:30:00+01:00',
+            '2026-08-06T09:30:00+01:00',
+        ],
+    ])(
+        'searches the most recent part of --since %s --until %s and says how to fetch the rest',
+        async (sinceFlag, untilFlag, since, until) => {
+            const stderr = captureConsole('error')
 
-        await expect(
-            program.parseAsync([
+            await createProgram().parseAsync([
                 'node',
                 'td',
                 'completed',
                 '--since',
-                '2026-01-01',
+                sinceFlag,
                 '--until',
-                '2026-08-06',
-            ]),
-        ).rejects.toMatchObject({
-            code: 'INVALID_DATE_RANGE',
-            message: 'Completed-task date ranges cannot exceed 3 months',
-            hints: [
-                'Retry the same command with --since 2026-05-05 --until 2026-08-06 for the most recent 93-day segment.',
-            ],
-        })
-        expect(mockApi.getCompletedTasksByCompletionDate).not.toHaveBeenCalled()
+                untilFlag,
+                '--json',
+            ])
+
+            expect(mockApi.getCompletedTasksByCompletionDate).toHaveBeenCalledWith(
+                expect.objectContaining({ since, until }),
+            )
+            expect(stderr).toHaveBeenCalledWith(
+                `Completed tasks can be searched at most 3 months at a time, so this covers ${since} to ${until}. For the earlier part, run again with --since ${sinceFlag} --until ${since}`,
+            )
+        },
+    )
+
+    it('sends a date-time as the moment it names', async () => {
+        await createProgram().parseAsync([
+            'node',
+            'td',
+            'completed',
+            '--since',
+            '2026-12-10t09:30',
+            '--until',
+            '2026-12-10T17:00:00.5+0100',
+        ])
+
+        expect(mockApi.getCompletedTasksByCompletionDate).toHaveBeenCalledWith(
+            expect.objectContaining({
+                since: '2026-12-10T09:30:00',
+                until: '2026-12-10T17:00:00.5+01:00',
+            }),
+        )
     })
 
     it('accepts a date range at the 93-day API boundary', async () => {

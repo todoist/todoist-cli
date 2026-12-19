@@ -2,7 +2,12 @@ import { outputIds, resolveOutputMode } from '@todoist/cli-core'
 import chalk from 'chalk'
 import { getAccountTimezone, getApi, type Project, type Task } from '../../lib/api/core.js'
 import { CollaboratorCache, formatAssignee } from '../../lib/collaborators.js'
-import { addDays, formatDateInTimezone, parseDateOption } from '../../lib/dates.js'
+import {
+    addDays,
+    type DateTimeFlag,
+    formatDateInTimezone,
+    parseDateTimeOption,
+} from '../../lib/dates.js'
 import { CliError } from '../../lib/errors.js'
 import type { PaginatedViewOptions } from '../../lib/options.js'
 import {
@@ -23,22 +28,41 @@ interface CompletedListOptions extends PaginatedViewOptions {
 }
 
 const MAX_COMPLETION_DATE_RANGE_DAYS = 93
+/** How far back a range too long for the API is searched: a day short of the limit, so a daylight-saving change can't push it over. */
+const SEARCHED_RANGE_DAYS = MAX_COMPLETION_DATE_RANGE_DAYS - 1
 const DAY_IN_MS = 24 * 60 * 60 * 1000
 
+type CompletionRange = {
+    since: string
+    until: string
+    /** The part of a range too long for one search that was left out, before `since`. */
+    earlier?: { since: string; until: string }
+}
+
+function formatBound(bound: DateTimeFlag): string {
+    return `${bound.date}${bound.time ?? ''}`
+}
+
+/** A bound as an instant, reading a day or a time without an offset as UTC: close enough to measure a range. */
+function approximateInstant(bound: DateTimeFlag): number {
+    const time = bound.time ?? 'T00:00:00'
+    return Date.parse(`${bound.date}${/(?:Z|[+-]\d{2}:\d{2})$/.test(time) ? time : `${time}Z`}`)
+}
+
 /**
- * Reads `--since` and `--until` as the days the API takes, checking the range. `--until` is
- * exclusive, so an end-of-day timestamp such as `T23:59:59Z` ends at the start of the next day.
+ * Reads `--since` and `--until` as the days or moments the API takes, checking the range.
+ * `--until` is exclusive, so an end-of-day timestamp such as `T23:59:59Z` ends at the start of
+ * the next day. A range longer than the API allows keeps its most recent part.
  */
-function readCompletionDateRange(
-    sinceFlag: string,
-    untilFlag: string,
-): { since: string; until: string } {
-    const since = parseDateOption(sinceFlag, '--since').date
-    const untilDay = parseDateOption(untilFlag, '--until')
-    const until = untilDay.endOfDay ? addDays(untilDay.date, 1) : untilDay.date
-    const sinceTimestamp = Date.parse(`${since}T00:00:00Z`)
-    const untilTimestamp = Date.parse(`${until}T00:00:00Z`)
-    const rangeDays = (untilTimestamp - sinceTimestamp) / DAY_IN_MS
+function readCompletionDateRange(sinceFlag: string, untilFlag: string): CompletionRange {
+    const sinceBound = parseDateTimeOption(sinceFlag, '--since')
+    const untilFlagBound = parseDateTimeOption(untilFlag, '--until')
+    const untilBound = untilFlagBound.endOfDay
+        ? { date: addDays(untilFlagBound.date, 1), endOfDay: false }
+        : untilFlagBound
+    const since = formatBound(sinceBound)
+    const until = formatBound(untilBound)
+    const rangeDays = (approximateInstant(untilBound) - approximateInstant(sinceBound)) / DAY_IN_MS
 
     if (rangeDays <= 0) {
         throw new CliError('INVALID_DATE_RANGE', '--until must be later than --since', [
@@ -46,19 +70,13 @@ function readCompletionDateRange(
         ])
     }
 
-    if (rangeDays > MAX_COMPLETION_DATE_RANGE_DAYS) {
-        const suggestedSince = new Date(untilTimestamp - MAX_COMPLETION_DATE_RANGE_DAYS * DAY_IN_MS)
-            .toISOString()
-            .slice(0, 10)
-        throw new CliError(
-            'INVALID_DATE_RANGE',
-            'Completed-task date ranges cannot exceed 3 months',
-            [
-                `Retry the same command with --since ${suggestedSince} --until ${until} for the most recent ${MAX_COMPLETION_DATE_RANGE_DAYS}-day segment.`,
-            ],
-        )
-    }
-    return { since, until }
+    if (rangeDays <= MAX_COMPLETION_DATE_RANGE_DAYS) return { since, until }
+
+    const split = formatBound({
+        ...untilBound,
+        date: addDays(untilBound.date, -SEARCHED_RANGE_DAYS),
+    })
+    return { since: split, until, earlier: { since, until: split } }
 }
 
 export async function listCompleted(options: CompletedListOptions): Promise<void> {
@@ -116,6 +134,12 @@ export async function listCompleted(options: CompletedListOptions): Promise<void
         },
         { limit: targetLimit, startCursor: options.cursor },
     )
+
+    if (range?.earlier) {
+        console.error(
+            `Completed tasks can be searched at most 3 months at a time, so this covers ${range.since} to ${range.until}. For the earlier part, run again with --since ${range.earlier.since} --until ${range.earlier.until}`,
+        )
+    }
 
     if (outputMode === 'ids-only') {
         outputIds(tasks, (task) => task.id, formatNextCursorNotice(nextCursor))

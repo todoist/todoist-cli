@@ -9,6 +9,7 @@ import {
     formatWallClockInTimezone,
     moveInstantToDay,
     parseDateOption,
+    parseDateTimeOption,
     parseLocalDate,
     startOfDayInTimezone,
 } from './dates.js'
@@ -54,6 +55,25 @@ describe('parseDateOption', () => {
             expect.objectContaining({ code: 'INVALID_DATE' }),
         )
     })
+})
+
+describe('parseDateTimeOption', () => {
+    it.each([
+        ['2026-12-18', { date: '2026-12-18', endOfDay: false }],
+        ['2026-12-18T23:59:59Z', { date: '2026-12-18', endOfDay: true }],
+        ['2026-12-18T09:30-05', { date: '2026-12-18', endOfDay: false, time: 'T09:30:00-05:00' }],
+    ])('reads %s', (value, flag) => {
+        expect(parseDateTimeOption(value, '--since')).toEqual(flag)
+    })
+
+    it.each(['2026-12-18T25:00', '2026-12-18T09:60:00Z', '2026-02-30T09:00', '2026-12-18 09:00'])(
+        'refuses %s',
+        (value) => {
+            expect(() => parseDateTimeOption(value, '--since')).toThrow(
+                expect.objectContaining({ code: 'INVALID_DATE' }),
+            )
+        },
+    )
 })
 
 describe('formatDateHeader', () => {

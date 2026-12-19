@@ -125,6 +125,49 @@ export function parseDateOption(value: string, option: '--since' | '--until'): D
     return { date: `${yearString}-${monthString}-${dayString}`, endOfDay: Boolean(endOfDay) }
 }
 
+const DATE_TIME_PATTERN =
+    /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}(?::?\d{2})?)?$/i
+
+export type DateTimeFlag = DateFlag & {
+    /**
+     * For a moment within the day rather than the whole day, the rest of it after the date, from
+     * `T`, with any offset written `+HH:MM`. Without an offset it is the account's clock time.
+     */
+    time?: string
+}
+
+/**
+ * Reads a flag that takes a day, as `parseDateOption` does, or an ISO 8601 date-time that is
+ * not at the start or end of its day, which is kept as a moment. Throws `INVALID_DATE` otherwise.
+ */
+export function parseDateTimeOption(value: string, option: '--since' | '--until'): DateTimeFlag {
+    const match = DATE_TIME_PATTERN.exec(value)
+    if (!match || PADDED_DATE_PATTERN.test(value)) {
+        if (DATE_PATTERN.test(value) || PADDED_DATE_PATTERN.test(value)) {
+            return parseDateOption(value, option)
+        }
+        throw new CliError('INVALID_DATE', `Invalid ${option} date: "${value}"`, [
+            `Use YYYY-MM-DD or an ISO 8601 date-time, for example: ${option} 2026-08-07 or ${option} 2026-08-07T09:30:00Z`,
+        ])
+    }
+
+    const [, dateString, hours, minutes, seconds = '00', fraction = '', offset = ''] = match
+    const { date } = parseDateOption(dateString, option)
+    if (Number(hours) > 23 || Number(minutes) > 59 || Number(seconds) > 59) {
+        throw new CliError('INVALID_DATE', `Invalid ${option} date: "${value}"`, [
+            'Use a valid time of day, from 00:00:00 to 23:59:59',
+        ])
+    }
+    const zone =
+        offset.toUpperCase() === 'Z'
+            ? 'Z'
+            : offset.replace(
+                  /^([+-]\d{2}):?(\d{2})?$/,
+                  (_, h: string, m?: string) => `${h}:${m ?? '00'}`,
+              )
+    return { date, endOfDay: false, time: `T${hours}:${minutes}:${seconds}${fraction}${zone}` }
+}
+
 // A time with `Z` or an offset is a fixed instant; without one it is a floating wall-clock time.
 const FIXED_INSTANT = /T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i
 

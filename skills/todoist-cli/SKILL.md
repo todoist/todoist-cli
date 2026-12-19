@@ -133,6 +133,7 @@ td today
 td inbox --priority p1
 td upcoming 14 --workspace "Work"
 td completed list --since 2024-01-01 --until 2024-01-31
+td completed list --since 2026-12-10T09:00 --until 2026-12-10T17:30
 td completed list --search "meeting notes"
 td activity --type task --event completed
 ```
@@ -141,9 +142,9 @@ td activity --type task --event completed
 
 `td activity --since` and `--until` take whole days (YYYY-MM-DD) in the account's time zone, and `--until` includes its own day: `--since 2025-01-10 --until 2025-01-10` is all of 10 January. A range can cover up to 365 days; `--until` before `--since`, or a longer range, fails with `INVALID_DATE_RANGE` without fetching any activity.
 
-`td completed list --since` and `--until` take days (YYYY-MM-DD) in the account's time zone. `--since` includes its day and `--until` does not: `--since 2024-01-01 --until 2024-01-31` stops at the start of 31 January.
+`td completed list --since` and `--until` take days (YYYY-MM-DD) or ISO 8601 date-times (`2026-12-10T09:30`, `2026-12-10T09:30:00Z`), in the account's time zone unless they carry an offset. `--since` is included and `--until` is not: `--since 2024-01-01 --until 2024-01-31` stops at the start of 31 January. Todoist searches at most 3 months at a time, so a longer range searches its last 92 days and prints a notice on stderr with the exact `--since` and `--until` for the earlier part; `--json` output keeps its shape.
 
-On `td activity` and `td completed list`, a date padded into a timestamp at the start or end of its day (`2025-01-10T00:00:00Z`, `2025-01-10T23:59:59Z`) counts as that day, so `--until 2025-01-10T23:59:59Z` takes in all of 10 January on both. Any other time fails with `INVALID_DATE`: it may be a local day converted to UTC, which falls on the wrong date.
+On `td activity` and `td completed list`, a date padded into a timestamp at the start or end of its day (`2025-01-10T00:00:00Z`, `2025-01-10T23:59:59Z`) counts as that day, so `--until 2025-01-10T23:59:59Z` takes in all of 10 January on both. On `td activity` any other time fails with `INVALID_DATE`: it may be a local day converted to UTC, which falls on the wrong date.
 
 ### Tasks
 ```bash
