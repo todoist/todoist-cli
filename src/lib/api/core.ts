@@ -287,6 +287,58 @@ const FILTER_QUERY_HINTS = [
 const PREMIUM_HINT =
     'This needs a paid Todoist plan. Upgrade, or leave out the option that needs it.'
 
+const PROJECT_HEALTH_PLAN = 'Project health needs a workspace project on a Business plan'
+const PROJECT_INSIGHTS_PLAN =
+    'Project insights need Pro (not Pro Legacy) for a personal project, or Business for a workspace project'
+
+/** What each insights method needs, by SDK method name. */
+const INSIGHTS_PLAN_HINTS: Record<string, string> = {
+    getProjectHealth: PROJECT_HEALTH_PLAN,
+    analyzeProjectHealth: PROJECT_HEALTH_PLAN,
+    getProjectProgress: PROJECT_INSIGHTS_PLAN,
+    getProjectActivityStats: PROJECT_INSIGHTS_PLAN,
+    getWorkspaceInsights: 'Workspace insights need a Business plan',
+}
+
+/**
+ * Project insights refuse a personal project for health, a plan without them,
+ * and a project with them turned off, none of which is a token problem.
+ * `FORBIDDEN` also covers a disabled feature and a non-member, so the plan
+ * refusal is matched on the API's explanation too.
+ */
+function explainInsightsRefusal(
+    error: TodoistRequestError,
+    methodName: string | undefined,
+): CliError | undefined {
+    const planHint = methodName ? INSIGHTS_PLAN_HINTS[methodName] : undefined
+    if (!planHint) return undefined
+    const status = error.httpStatusCode
+    const tag = getErrorTag(error)
+    const message = describeRequestError(error)
+    if (status === 400 && /only available for workspace projects/i.test(message)) {
+        return new CliError(
+            'INSIGHTS_UNAVAILABLE',
+            'Project health only covers workspace projects, and this is a personal project.',
+            [planHint],
+        )
+    }
+    if (
+        status === 403 &&
+        tag === 'FORBIDDEN' &&
+        /not available on your current plan/i.test(message)
+    ) {
+        return new CliError('PREMIUM_REQUIRED', message, [planHint])
+    }
+    if (status === 403 && tag === 'PROJECT_INSIGHTS_NOT_ENABLED') {
+        return new CliError(
+            'INSIGHTS_UNAVAILABLE',
+            'Project insights are turned off for this project.',
+            ["Turn them on in the project's settings in Todoist, then try again"],
+        )
+    }
+    return undefined
+}
+
 /**
  * The API's message with its reason attached. A REST error's `responseData` is
  * the whole error body; a failed Sync command's is only that command's
@@ -365,6 +417,8 @@ async function toCliError(error: unknown, methodName?: string): Promise<Error> {
                 [PROJECT_LIMIT_HINT],
             )
         }
+        const insightsRefusal = explainInsightsRefusal(error, methodName)
+        if (insightsRefusal) return insightsRefusal
         if (status === 403 && getErrorTag(error) === 'PREMIUM_ONLY') {
             return new CliError('PREMIUM_REQUIRED', describeRequestError(error), [PREMIUM_HINT])
         }

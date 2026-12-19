@@ -104,6 +104,7 @@ export type ErrorCode =
     | 'UNKNOWN_AGENT'
     | 'PROJECT_LIMIT_REACHED'
     | 'PREMIUM_REQUIRED'
+    | 'INSIGHTS_UNAVAILABLE'
     // Sharing limits & permissions
     | 'COLLABORATOR_LIMIT_REACHED'
     | 'ALREADY_COLLABORATOR'

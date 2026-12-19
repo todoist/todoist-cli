@@ -393,3 +393,73 @@ describe('wrapApiError → INVALID_FILTER_QUERY', () => {
         ])
     })
 })
+
+describe('wrapApiError → project insights refusals', () => {
+    const PRO_OR_BUSINESS =
+        'Project insights need Pro (not Pro Legacy) for a personal project, or Business for a workspace project'
+
+    it.each([
+        {
+            method: 'getProjectHealth',
+            status: 400,
+            body: {
+                error: 'Project Health is only available for workspace projects',
+                error_tag: 'BAD_REQUEST',
+            },
+            code: 'INSIGHTS_UNAVAILABLE',
+            message:
+                'Project health only covers workspace projects, and this is a personal project.',
+            hints: ['Project health needs a workspace project on a Business plan'],
+        },
+        {
+            method: 'getProjectActivityStats',
+            status: 403,
+            body: {
+                error: 'Project insights are not available on your current plan',
+                error_tag: 'FORBIDDEN',
+            },
+            code: 'PREMIUM_REQUIRED',
+            message: 'Project insights are not available on your current plan',
+            hints: [PRO_OR_BUSINESS],
+        },
+        {
+            method: 'getWorkspaceInsights',
+            status: 403,
+            body: {
+                error: 'Project insights are not available on your current plan',
+                error_tag: 'FORBIDDEN',
+            },
+            code: 'PREMIUM_REQUIRED',
+            message: 'Project insights are not available on your current plan',
+            hints: ['Workspace insights need a Business plan'],
+        },
+        {
+            method: 'getProjectProgress',
+            status: 403,
+            body: {
+                error: 'Project insights not enabled',
+                error_tag: 'PROJECT_INSIGHTS_NOT_ENABLED',
+            },
+            code: 'INSIGHTS_UNAVAILABLE',
+            message: 'Project insights are turned off for this project.',
+            hints: ["Turn them on in the project's settings in Todoist, then try again"],
+        },
+        {
+            method: 'getProjectHealth',
+            status: 403,
+            body: { error: 'Feature disabled', error_tag: 'FORBIDDEN' },
+            code: 'AUTH_ERROR',
+            message: 'HTTP 403: Forbidden',
+            hints: ['Check your API token: td auth status'],
+        },
+    ])('maps $method HTTP $status $body.error to $code', async (row) => {
+        const wrapped = (await wrapApiError(
+            new TodoistRequestError(`HTTP ${row.status}: Forbidden`, row.status, row.body),
+            row.method,
+        )) as CliError
+
+        expect(wrapped.code).toBe(row.code)
+        expect(wrapped.message).toBe(row.message)
+        expect(wrapped.hints).toEqual(row.hints)
+    })
+})
