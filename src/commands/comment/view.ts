@@ -6,7 +6,7 @@ import { formatDateTime } from '../../lib/dates.js'
 import { renderMarkdown } from '../../lib/markdown.js'
 import type { ViewOptions } from '../../lib/options.js'
 import { formatFileSize, formatJson } from '../../lib/output.js'
-import { lenientIdRef } from '../../lib/refs.js'
+import { lenientIdRef, withIdKindHint } from '../../lib/refs.js'
 import { commentUrl, projectCommentUrl } from '../../lib/urls.js'
 
 const IMAGE_EXT_PATTERN = /\.(png|jpe?g|gif|webp|bmp|svg|heic|heif|avif|tiff?)(?:\?|#|$)/i
@@ -34,7 +34,7 @@ export async function viewComment(commentId: string, options: ViewOptions): Prom
     // The posted time is shown in the account's time zone, so look the zone up while the
     // comment loads. `--json` prints the raw timestamp and needs no lookup.
     const [comment, timezone] = await Promise.all([
-        api.getComment(id),
+        withIdKindHint(api, id, 'comment', () => api.getComment(id)),
         options.json ? undefined : getAccountTimezone(),
     ])
 

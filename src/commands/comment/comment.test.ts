@@ -7,6 +7,7 @@ import {
     createTestProgram,
     mockStdin,
 } from '@todoist/cli-core/testing'
+import { TodoistRequestError } from '@todoist/sdk'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../lib/api/core.js', () => ({
@@ -922,6 +923,19 @@ describe('comment view', () => {
         await expect(
             program.parseAsync(['node', 'td', 'comment', 'view', 'my-comment']),
         ).rejects.toHaveProperty('code', 'INVALID_REF')
+    })
+
+    it('says when the ID names a task instead', async () => {
+        const id = '6Jf8VQXxpwv56VQ7'
+        mockApi.getComment.mockRejectedValue(new TodoistRequestError('HTTP 404', 404))
+        mockApi.getTask.mockResolvedValue({ ...fixtures.tasks.basic, id })
+
+        await expect(
+            createProgram().parseAsync(['node', 'td', 'comment', 'view', id, '--json']),
+        ).rejects.toMatchObject({
+            code: 'NOT_FOUND',
+            hints: [`${id} is the ID of a task, not a comment: td task view id:${id}`],
+        })
     })
 
     it("shows when the comment was posted in the account's time zone", async () => {
