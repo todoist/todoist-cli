@@ -488,6 +488,61 @@ describe('resolveTaskRef', () => {
     })
 })
 
+describe('an ID that names another kind of object', () => {
+    const ID = '6Jf8VQXxpwv56VQ7'
+    const notFound = () => vi.fn().mockRejectedValue(new TodoistRequestError('HTTP 404', 404))
+
+    function apiWhere(found: 'getTask' | 'getProject' | 'getComment') {
+        return createMockApi({
+            getTask: notFound(),
+            getProject: notFound(),
+            getFullProject: notFound(),
+            getSection: notFound(),
+            getComment: notFound(),
+            getTasksByFilter: vi.fn().mockResolvedValue({ results: [], nextCursor: null }),
+            getProjects: vi.fn().mockResolvedValue({ results: [], nextCursor: null }),
+            [found]: vi.fn().mockResolvedValue({ id: ID }),
+        })
+    }
+
+    it.each([
+        [
+            'a project ID as a task',
+            () => resolveTaskRef(apiWhere('getProject'), ID),
+            'TASK_NOT_FOUND',
+            `${ID} is the ID of a project, not a task: td project view id:${ID}`,
+        ],
+        [
+            'a comment ID as an id: task',
+            () => resolveTaskRef(apiWhere('getComment'), `id:${ID}`),
+            'NOT_FOUND',
+            `${ID} is the ID of a comment, not a task: td comment view id:${ID}`,
+        ],
+        [
+            'a task ID as a project',
+            () => resolveProjectRef(apiWhere('getTask'), ID),
+            'PROJECT_NOT_FOUND',
+            `${ID} is the ID of a task, not a project: td task view id:${ID}`,
+        ],
+    ])('names the kind for %s', async (_, resolve, code, hint) => {
+        const error = await resolve().catch((e: unknown) => e)
+
+        expect(error).toBeInstanceOf(CliError)
+        expect(error).toMatchObject({ code })
+        expect((error as CliError).hints).toContain(hint)
+    })
+
+    it('leaves an older numeric ID alone, since numeric IDs repeat across kinds', async () => {
+        const api = apiWhere('getProject')
+
+        await expect(resolveTaskRef(api, '8485093748')).rejects.toHaveProperty(
+            'code',
+            'TASK_NOT_FOUND',
+        )
+        expect(api.getProject).not.toHaveBeenCalled()
+    })
+})
+
 describe('resolveProjectRef', () => {
     const projects = [
         { id: 'proj-1', name: 'Work' },

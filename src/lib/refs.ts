@@ -303,7 +303,93 @@ async function resolveRef<T extends { id: string }>(
     throw new CliError(`${entityType.toUpperCase()}_NOT_FOUND`, `${entityType} "${ref}" not found.`)
 }
 
+/**
+ * A current Todoist ID: 16 letters and digits, at least one a letter. Older
+ * numeric IDs can repeat across kinds of object, so they name no kind alone.
+ */
+const CURRENT_ID_PATTERN = /^(?=\d*[A-Za-z])[A-Za-z0-9]{16}$/
+
+export type IdKind = 'task' | 'project' | 'section' | 'comment'
+
+const ID_KINDS: readonly IdKind[] = ['task', 'project', 'section', 'comment']
+
+const FETCH_BY_KIND: Record<IdKind, (api: TodoistApi, id: string) => Promise<unknown>> = {
+    task: (api, id) => api.getTask(id),
+    project: (api, id) => getProjectIncludingUnjoined(api, id),
+    section: (api, id) => api.getSection(id),
+    comment: (api, id) => api.getComment(id),
+}
+
+export function isCurrentId(id: string): boolean {
+    return CURRENT_ID_PATTERN.test(id)
+}
+
+/**
+ * Which of `kinds` a current ID names, looked up one kind at a time. Tasks,
+ * projects, sections and comments share one ID space, so at most one matches.
+ * Only a 404 counts as a miss: any other failure is thrown.
+ */
+export async function findIdKind(
+    api: TodoistApi,
+    id: string,
+    kinds: readonly IdKind[] = ID_KINDS,
+): Promise<IdKind | undefined> {
+    for (const kind of kinds) {
+        try {
+            await FETCH_BY_KIND[kind](api, id)
+            return kind
+        } catch (error) {
+            if (!isNotFoundError(error)) throw error
+        }
+    }
+    return undefined
+}
+
+/**
+ * Runs `resolve`, and when it finds no `expected` for a current ID, says which
+ * other kind of object the ID names: IDs are easily passed to the wrong command.
+ */
+export async function withIdKindHint<T>(
+    api: TodoistApi,
+    ref: string,
+    expected: IdKind,
+    resolve: () => Promise<T>,
+): Promise<T> {
+    try {
+        return await resolve()
+    } catch (error) {
+        const id = isIdRef(ref) ? ref.slice(3) : ref
+        const missing =
+            isNotFoundError(error) ||
+            (error instanceof CliError && error.code === `${expected.toUpperCase()}_NOT_FOUND`)
+        if (!missing || !isCurrentId(id)) throw error
+        const kind = await findIdKind(
+            api,
+            id,
+            ID_KINDS.filter((other) => other !== expected),
+        )
+        if (!kind) throw error
+        const view = kind === 'section' ? '' : `: td ${kind} view id:${id}`
+        const hint = `${id} is the ID of a ${kind}, not a ${expected}${view}`
+        if (error instanceof CliError) {
+            throw new CliError(
+                error.code,
+                error.message,
+                [...(error.hints ?? []), hint],
+                error.type,
+            )
+        }
+        throw new CliError('NOT_FOUND', error instanceof Error ? error.message : String(error), [
+            hint,
+        ])
+    }
+}
+
 export async function resolveTaskRef(api: TodoistApi, ref: string): Promise<Task> {
+    return withIdKindHint(api, ref, 'task', () => findTaskRef(api, ref))
+}
+
+function findTaskRef(api: TodoistApi, ref: string): Promise<Task> {
     return resolveRef(
         ref,
         (id) => api.getTask(id),
@@ -335,6 +421,14 @@ export async function resolveProjectRef(
     api: TodoistApi,
     ref: string,
     options: ResolveProjectOptions = {},
+): Promise<Project> {
+    return withIdKindHint(api, ref, 'project', () => findProjectRef(api, ref, options))
+}
+
+function findProjectRef(
+    api: TodoistApi,
+    ref: string,
+    options: ResolveProjectOptions,
 ): Promise<Project> {
     return resolveRef(
         ref,

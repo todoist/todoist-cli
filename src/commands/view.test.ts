@@ -1,4 +1,5 @@
 import { captureConsole, captureStream, createTestProgram } from '@todoist/cli-core/testing'
+import { TodoistRequestError } from '@todoist/sdk'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../lib/api/core.js', async (importOriginal) => {
@@ -25,7 +26,7 @@ vi.mock('../lib/browser.js', () => ({
 import { fetchFilters } from '../lib/api/filters.js'
 import { usageTracking } from '../lib/usage-tracking.js'
 import { setupApiMock } from '../test-support/api-mock.js'
-import { makeFilter } from '../test-support/fixtures.js'
+import { fixtures, makeFilter } from '../test-support/fixtures.js'
 import { type MockApi } from '../test-support/mock-api.js'
 import { registerViewCommand } from './view.js'
 
@@ -356,6 +357,60 @@ describe('view command', () => {
         const message = thrown instanceof Error ? thrown.message : String(thrown)
         expect(message).toContain('Not a recognized Todoist URL')
         expect(message.toLowerCase()).not.toContain('workspace')
+    })
+
+    describe('with a bare ID', () => {
+        const ID = '6Jf8VQXxpwv56VQ7'
+        const notFound = () => new TodoistRequestError('HTTP 404: Not Found', 404)
+
+        beforeEach(() => {
+            mockApi.getTask.mockRejectedValue(notFound())
+            mockApi.getProject.mockRejectedValue(notFound())
+            mockApi.getFullProject.mockRejectedValue(notFound())
+            mockApi.getSection.mockRejectedValue(notFound())
+            mockApi.getComment.mockRejectedValue(notFound())
+        })
+
+        it.each([
+            ['task', () => mockApi.getTask.mockResolvedValue({ ...fixtures.tasks.basic, id: ID })],
+            [
+                'project',
+                () => mockApi.getProject.mockResolvedValue({ ...fixtures.projects.work, id: ID }),
+            ],
+            [
+                'comment',
+                () => mockApi.getComment.mockResolvedValue({ ...fixtures.comments.basic, id: ID }),
+            ],
+        ])('routes an ID that names a %s to its view', async (kind, mockFound) => {
+            mockFound()
+            usageTracking.setCommand('view')
+
+            await createProgram().parseAsync(['node', 'td', 'view', `id:${ID}`, '--json'])
+
+            expect(usageTracking.headers()['cli-command']).toBe(`${kind}:view`)
+            const output = consoleSpy.mock.calls.map((c: unknown[]) => c[0]).join('\n')
+            expect(JSON.parse(output)).toMatchObject({ id: ID })
+        })
+
+        it('says when nothing has the ID', async () => {
+            await expect(
+                createProgram().parseAsync(['node', 'td', 'view', ID]),
+            ).rejects.toMatchObject({
+                code: 'NOT_FOUND',
+                message: `No task, project or comment you can see has the ID ${ID}.`,
+            })
+        })
+
+        it('says when the ID names a section', async () => {
+            mockApi.getSection.mockResolvedValue({ ...fixtures.sections.planning, id: ID })
+
+            await expect(
+                createProgram().parseAsync(['node', 'td', 'view', ID]),
+            ).rejects.toMatchObject({
+                code: 'INVALID_REF',
+                message: `${ID} is the ID of a section, which td view can't show.`,
+            })
+        })
     })
 
     it('shows route mapping and passthrough examples in view help', async () => {

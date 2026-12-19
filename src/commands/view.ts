@@ -1,6 +1,13 @@
 import { Command } from 'commander'
+import { getApi } from '../lib/api/core.js'
 import { CliError } from '../lib/errors.js'
-import { classifyTodoistUrl } from '../lib/refs.js'
+import {
+    classifyTodoistUrl,
+    findIdKind,
+    isCurrentId,
+    isIdRef,
+    type TodoistRoute,
+} from '../lib/refs.js'
 import { usageTracking } from '../lib/usage-tracking.js'
 
 function looksLikeTodoistAppUrl(token: string): boolean {
@@ -50,10 +57,30 @@ async function runRoutedCommand(
     await proxy.parseAsync(['node', 'td', ...argv])
 }
 
+type ViewRoute = TodoistRoute | { kind: 'entity'; entityType: 'comment'; id: string }
+
+/** The view for what a bare or `id:` ID names: a task, project or comment. */
+async function routeForId(ref: string): Promise<ViewRoute> {
+    const id = isIdRef(ref) ? ref.slice(3) : ref
+    if (!isCurrentId(id)) {
+        throw new CliError('INVALID_URL', `Not a recognized Todoist URL or ID: ${ref}`, [
+            'Pass a Todoist app URL, or a 16-character ID such as id:6Jf8VQXxpwv56VQ7',
+        ])
+    }
+    const kind = await findIdKind(await getApi(), id)
+    if (!kind) {
+        throw new CliError('NOT_FOUND', `No task, project or comment you can see has the ID ${id}.`)
+    }
+    if (kind === 'section') {
+        throw new CliError('INVALID_REF', `${id} is the ID of a section, which td view can't show.`)
+    }
+    return { kind: 'entity', entityType: kind, id }
+}
+
 export function registerViewCommand(program: Command): void {
     program
-        .command('view <url> [args...]')
-        .description('View a Todoist entity or page by URL')
+        .command('view <url-or-id> [args...]')
+        .description('View a Todoist entity or page by URL, or a task, project or comment by ID')
         .allowUnknownOption(true)
         .addHelpText(
             'after',
@@ -65,18 +92,19 @@ Route mapping:
   /app/filter/...     -> td filter show <ref>
   /app/today          -> td today
   /app/upcoming       -> td upcoming
+  <id> or id:<id>     -> td task view, td project view or td comment view,
+                         whichever the 16-character ID names
 
 Examples:
   td view https://app.todoist.com/app/task/buy-milk-abc123
+  td view 6Jf8VQXxpwv56VQ7 --json
   td view https://app.todoist.com/app/filter/work-tasks-def456 --json
   td view https://app.todoist.com/app/filter/work-tasks-def456 --limit 25 --ndjson`,
         )
         .action(async (url: string, args: string[], _options: unknown, command: Command) => {
             const invocation = extractViewInvocation(command, url, args)
-            const route = classifyTodoistUrl(invocation.url)
-            if (!route) {
-                throw new CliError('INVALID_URL', `Not a recognized Todoist URL: ${invocation.url}`)
-            }
+            const route: ViewRoute =
+                classifyTodoistUrl(invocation.url) ?? (await routeForId(invocation.url))
 
             if (route.kind === 'view') {
                 switch (route.view) {
@@ -120,6 +148,12 @@ Examples:
                         async () => (await import('./filter/index.js')).registerFilterCommand,
                         ['filter', 'show', ref, ...invocation.passthroughArgs],
                         'filter:show',
+                    )
+                case 'comment':
+                    return runRoutedCommand(
+                        async () => (await import('./comment/index.js')).registerCommentCommand,
+                        ['comment', 'view', ref, ...invocation.passthroughArgs],
+                        'comment:view',
                     )
             }
         })
