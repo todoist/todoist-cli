@@ -1,3 +1,9 @@
+## [8.0.1](https://github.com/todoist/todoist-cli/compare/v8.0.0...v8.0.1) (2026-12-19)
+
+### Bug Fixes
+
+* reject a goal or auto reminder that is not a whole number ([#778](https://github.com/todoist/todoist-cli/issues/778)) ([b45967f](https://github.com/todoist/todoist-cli/commit/b45967f3f546c93d601ed082187004a0c4862683))
+
 ## [8.0.0](https://github.com/todoist/todoist-cli/compare/v7.10.4...v8.0.0) (2026-12-19)
 
 ### ⚠ BREAKING CHANGES
