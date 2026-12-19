@@ -66,14 +66,17 @@ describe('parseDateTimeOption', () => {
         expect(parseDateTimeOption(value, '--since')).toEqual(flag)
     })
 
-    it.each(['2026-12-18T25:00', '2026-12-18T09:60:00Z', '2026-02-30T09:00', '2026-12-18 09:00'])(
-        'refuses %s',
-        (value) => {
-            expect(() => parseDateTimeOption(value, '--since')).toThrow(
-                expect.objectContaining({ code: 'INVALID_DATE' }),
-            )
-        },
-    )
+    it.each([
+        '2026-12-18T25:00',
+        '2026-12-18T09:60:00Z',
+        '2026-12-18T09:30+99',
+        '2026-02-30T09:00',
+        '2026-12-18 09:00',
+    ])('refuses %s', (value) => {
+        expect(() => parseDateTimeOption(value, '--since')).toThrow(
+            expect.objectContaining({ code: 'INVALID_DATE' }),
+        )
+    })
 })
 
 describe('formatDateHeader', () => {

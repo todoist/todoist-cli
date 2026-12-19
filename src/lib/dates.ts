@@ -153,7 +153,12 @@ export function parseDateTimeOption(value: string, option: '--since' | '--until'
 
     const [, dateString, hours, minutes, seconds = '00', fraction = '', offset = ''] = match
     const { date } = parseDateOption(dateString, option)
-    if (Number(hours) > 23 || Number(minutes) > 59 || Number(seconds) > 59) {
+    if (
+        Number(hours) > 23 ||
+        Number(minutes) > 59 ||
+        Number(seconds) > 59 ||
+        !isValidOffset(offset)
+    ) {
         throw new CliError('INVALID_DATE', `Invalid ${option} date: "${value}"`, [
             'Use a valid time of day, from 00:00:00 to 23:59:59',
         ])
