@@ -7,7 +7,13 @@ import {
 } from '@todoist/sdk'
 import chalk from 'chalk'
 import { Command, Option } from 'commander'
-import { getAccountTimezone, getApi, getCurrentUserId, type Project } from '../lib/api/core.js'
+import {
+    getAccountTimezone,
+    getApi,
+    getCurrentUserId,
+    type Project,
+    wrapApiError,
+} from '../lib/api/core.js'
 import { withCaseInsensitiveChoices } from '../lib/completion.js'
 import { CURSOR_DESCRIPTION } from '../lib/constants.js'
 import {
@@ -264,20 +270,24 @@ export function registerActivityCommand(program: Command): void {
                     try {
                         resp = await fetchPage(searchFrom)
                     } catch (error) {
-                        if (!searchFrom || !isHistoryLimitRefusal(error)) throw error
+                        // getActivityLogs isn't wrapped by getApi, so read Todoist's refusal here.
+                        const refusal = await wrapApiError(error, 'getActivityLogs')
+                        if (!searchFrom || !isHistoryLimitRefusal(refusal)) throw refusal
                         searchFrom = undefined
-                        resp = await fetchPage(undefined).catch((retryError: unknown) => {
-                            throw isHistoryLimitRefusal(retryError)
-                                ? new CliError(
-                                      retryError.code,
-                                      retryError.message,
-                                      [
-                                          "All of this range is older than the activity your plan keeps, so retrying won't help. Older activity needs a plan upgrade",
-                                      ],
-                                      retryError.type,
-                                  )
-                                : retryError
-                        })
+                        try {
+                            resp = await fetchPage(undefined)
+                        } catch (retryError) {
+                            const retryRefusal = await wrapApiError(retryError, 'getActivityLogs')
+                            if (!isHistoryLimitRefusal(retryRefusal)) throw retryRefusal
+                            throw new CliError(
+                                retryRefusal.code,
+                                retryRefusal.message,
+                                [
+                                    "All of this range is older than the activity your plan keeps, so retrying won't help. Leave out --until to list the newest activity it keeps; older activity needs a plan upgrade",
+                                ],
+                                retryRefusal.type,
+                            )
+                        }
                     }
                     return { results: resp.results, nextCursor: resp.nextCursor }
                 },

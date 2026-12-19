@@ -1,14 +1,15 @@
 import { captureConsole, createTestProgram } from '@todoist/cli-core/testing'
+import { TodoistRequestError } from '@todoist/sdk'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../lib/api/core.js', () => ({
+vi.mock('../lib/api/core.js', async (importOriginal) => ({
     getApi: vi.fn(),
     getCurrentUserId: vi.fn(),
     getAccountTimezone: vi.fn(async () => 'UTC'),
+    wrapApiError: (await importOriginal<typeof import('../lib/api/core.js')>()).wrapApiError,
 }))
 
 import { getAccountTimezone, getCurrentUserId } from '../lib/api/core.js'
-import { CliError } from '../lib/errors.js'
 import { setupApiMock } from '../test-support/api-mock.js'
 import { fixtures } from '../test-support/fixtures.js'
 import { type MockApi, mockUnjoinedProject } from '../test-support/mock-api.js'
@@ -23,6 +24,10 @@ function createProgram() {
 describe('activity command', () => {
     let mockApi: MockApi
     let consoleSpy: ReturnType<typeof vi.spyOn>
+
+    function runActivity(...flags: string[]) {
+        return createProgram().parseAsync(['node', 'td', 'activity', ...flags])
+    }
 
     beforeEach(() => {
         vi.clearAllMocks()
@@ -209,12 +214,19 @@ describe('activity command', () => {
     })
 
     describe("--since older than the plan's history", () => {
-        const HISTORY_LIMIT = new CliError(
-            'PREMIUM_REQUIRED',
-            "Premium only feature — Activity older than the plan's history limit is a premium only feature",
-        )
-        const KEPT_EVENT = {
-            id: 'event-1',
+        /** Todoist's 403 for a plan refusal, as the activity endpoint sends it. */
+        function premiumOnly(explanation: string) {
+            return new TodoistRequestError('HTTP 403: Forbidden', 403, {
+                error: 'Premium only feature',
+                error_tag: 'PREMIUM_ONLY',
+                http_code: 403,
+                error_extra: { explanation },
+            })
+        }
+        const historyLimit = () =>
+            premiumOnly("Activity older than the plan's history limit is a premium only feature")
+        const keptEvent = (id: string) => ({
+            id,
             objectType: 'task',
             objectId: 'task-1',
             eventType: 'completed',
@@ -223,67 +235,77 @@ describe('activity command', () => {
             parentItemId: null,
             initiatorId: 'user-1',
             extraData: { content: 'Buy groceries' },
-        }
-
-        function runActivity() {
-            return createProgram().parseAsync([
-                'node',
-                'td',
-                'activity',
-                '--since',
-                '2024-06-01',
-                '--until',
-                '2025-01-10',
-                '--json',
-            ])
-        }
+        })
+        const OLD_RANGE = ['--since', '2024-06-01', '--until', '2025-01-10', '--json']
 
         it('lists the activity the plan keeps and says older activity needs an upgrade', async () => {
             const stderr = captureConsole('error')
             mockApi.getActivityLogs
-                .mockRejectedValueOnce(HISTORY_LIMIT)
-                .mockResolvedValueOnce({ results: [KEPT_EVENT], nextCursor: null })
+                .mockRejectedValueOnce(historyLimit())
+                .mockResolvedValueOnce({ results: [keptEvent('event-1')], nextCursor: null })
 
-            await runActivity()
+            await runActivity(...OLD_RANGE)
 
             expect(mockApi.getActivityLogs).toHaveBeenLastCalledWith(
                 expect.objectContaining({ dateFrom: undefined, dateTo: '2025-01-11T00:00:00Z' }),
             )
             expect(JSON.parse(consoleSpy.mock.calls[0][0]).results).toHaveLength(1)
             expect(stderr).toHaveBeenCalledWith(
-                expect.stringContaining('Older activity needs a plan upgrade'),
+                "Your plan doesn't keep activity from as far back as --since, so this lists only the activity it keeps. Older activity needs a plan upgrade.",
             )
         })
 
-        it("says retrying won't help when all of the range is too old", async () => {
-            mockApi.getActivityLogs.mockRejectedValue(HISTORY_LIMIT)
+        it('leaves --since out of the later pages, whose cursors belong to the search without it', async () => {
+            captureConsole('error')
+            mockApi.getActivityLogs
+                .mockRejectedValueOnce(historyLimit())
+                .mockResolvedValueOnce({ results: [keptEvent('event-1')], nextCursor: 'page-3' })
+                .mockResolvedValueOnce({ results: [keptEvent('event-2')], nextCursor: null })
 
-            await expect(runActivity()).rejects.toMatchObject({
+            await runActivity(...OLD_RANGE, '--cursor', 'page-2')
+
+            expect(
+                mockApi.getActivityLogs.mock.calls.map(([args]) => [args.dateFrom, args.cursor]),
+            ).toEqual([
+                ['2024-06-01T00:00:00Z', 'page-2'],
+                [undefined, 'page-2'],
+                [undefined, 'page-3'],
+            ])
+        })
+
+        it("says retrying won't help when all of the range is too old", async () => {
+            mockApi.getActivityLogs.mockImplementation(async () => {
+                throw historyLimit()
+            })
+
+            await expect(runActivity(...OLD_RANGE)).rejects.toMatchObject({
                 code: 'PREMIUM_REQUIRED',
-                hints: [expect.stringContaining("retrying won't help")],
+                hints: [
+                    "All of this range is older than the activity your plan keeps, so retrying won't help. Leave out --until to list the newest activity it keeps; older activity needs a plan upgrade",
+                ],
             })
             expect(mockApi.getActivityLogs).toHaveBeenCalledTimes(2)
         })
 
         it('does not retry other refusals', async () => {
-            const noActivityLog = new CliError(
-                'PREMIUM_REQUIRED',
-                'Premium only feature — Activity log is a premium only feature',
+            mockApi.getActivityLogs.mockRejectedValue(
+                premiumOnly('Activity log is a premium only feature'),
             )
-            mockApi.getActivityLogs.mockRejectedValue(noActivityLog)
 
-            await expect(runActivity()).rejects.toBe(noActivityLog)
+            await expect(runActivity(...OLD_RANGE)).rejects.toMatchObject({
+                code: 'PREMIUM_REQUIRED',
+            })
             expect(mockApi.getActivityLogs).toHaveBeenCalledTimes(1)
         })
     })
 
     describe('--since and --until', () => {
-        function runActivity(...flags: string[]) {
-            return createProgram().parseAsync(['node', 'td', 'activity', ...flags])
-        }
-
         it('asks for whole days, from the start of --since to the end of --until', async () => {
+            const stderr = captureConsole('error')
+
             await runActivity('--since', '2025-01-01', '--until', '2025-01-10')
+
+            expect(stderr).not.toHaveBeenCalled()
 
             expect(mockApi.getActivityLogs).toHaveBeenCalledWith(
                 expect.objectContaining({
