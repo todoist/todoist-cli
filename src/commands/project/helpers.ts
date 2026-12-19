@@ -111,3 +111,16 @@ export function resolvePersonalFromList(projects: PersonalProject[], ref: string
     }
     throw new CliError('PROJECT_NOT_FOUND', `Personal project "${ref}" not found.`)
 }
+
+/**
+ * Todoist gives health only for workspace projects (on Business), so a
+ * personal project is refused before asking for it.
+ */
+export function assertHealthProject(project: Project, hints?: string[]): void {
+    if (isWorkspaceProject(project)) return
+    throw new CliError(
+        'INSIGHTS_UNAVAILABLE',
+        `Project health only covers workspace projects on a Business plan, and "${project.name}" is a personal project.`,
+        hints,
+    )
+}

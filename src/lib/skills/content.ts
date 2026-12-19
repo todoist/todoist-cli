@@ -261,7 +261,7 @@ td folder update "Engineering" --name "Platform" --workspace "Acme"
 td folder delete "Engineering" --workspace "Acme" --yes
 \`\`\`
 
-Project analytics depend on the plan and the kind of project: \`project health\` and \`analyze-health\` cover only workspace projects on Business; \`project progress\` and \`activity-stats\` need Pro (not Pro Legacy) for a personal project or Business for a workspace one; \`workspace insights\` needs Business. A plan refusal fails with \`PREMIUM_REQUIRED\`, and health on a personal project or insights turned off for the project with \`INSIGHTS_UNAVAILABLE\`. Neither is a token problem, and retrying won't help.
+Project analytics depend on the plan and the kind of project: \`project health\` and \`analyze-health\` cover only workspace projects on Business; \`project progress\` and \`activity-stats\` need Pro (not Pro Legacy) for a personal project or Business for a workspace one; \`workspace insights\` needs Business. A plan refusal fails with \`PREMIUM_REQUIRED\`, and health on a personal project or insights turned off for the project with \`INSIGHTS_UNAVAILABLE\`. Neither is a token problem, and retrying won't help. For a personal project, use \`project progress\` instead of \`project health\`: health refuses it without asking Todoist.
 
 \`--include-children\` on \`project view\` lists up to 25 direct sub-projects, each flagged with whether it has sub-projects of its own, and merges the same \`childCount\` / \`children\` / \`hasMoreChildren\` / \`childrenError\` fields under \`--json\`. Workspace projects never have sub-projects — they nest under folders instead, so they always report none. A \`Parent:\` line is shown for any sub-project whether or not the flag is passed.
 
