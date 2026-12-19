@@ -246,6 +246,9 @@ New subcommand? Copy a sibling in the target group, wire it in that group's
 - **`pagination.ts`** — `paginate()`, `LIMITS` (tasks: 300, projects: 50, …),
   `parseLimit()`, the Commander parser every `--limit` option uses (positive whole
   number, else `INVALID_LIMIT`). `hc search` keeps its own, capped at 25.
+- **`whole-number.ts`** — `wholeNumberParser()` builds a Commander parser for a
+  flag that takes a whole number, 0 or more (goals, the auto reminder), failing
+  with the error code you give it.
 - **`completion.ts`** — `parseCompLine`, `getCompletions`,
   `withCaseInsensitiveChoices`, `withUnvalidatedChoices` (Commander tree-walker)
 - **`command-schema.ts` / `mutation-json.ts`** — machine-readable help tree and
