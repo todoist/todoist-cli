@@ -2549,7 +2549,7 @@ describe('project health', () => {
         const program = createProgram()
 
         mockApi.getProjects.mockResolvedValue({
-            results: [{ id: 'proj-1', name: 'Work' }],
+            results: [{ id: 'proj-1', name: 'Work', workspaceId: 'ws-1' }],
             nextCursor: null,
         })
         mockApi.getProjectHealth.mockResolvedValue({
@@ -2572,7 +2572,7 @@ describe('project health', () => {
         const program = createProgram()
 
         mockApi.getProjects.mockResolvedValue({
-            results: [{ id: 'proj-1', name: 'Work' }],
+            results: [{ id: 'proj-1', name: 'Work', workspaceId: 'ws-1' }],
             nextCursor: null,
         })
         mockApi.getProjectHealth.mockResolvedValue({
@@ -2590,7 +2590,7 @@ describe('project health', () => {
         const program = createProgram()
 
         mockApi.getProjects.mockResolvedValue({
-            results: [{ id: 'proj-1', name: 'Work' }],
+            results: [{ id: 'proj-1', name: 'Work', workspaceId: 'ws-1' }],
             nextCursor: null,
         })
         mockApi.getProjectHealth.mockResolvedValue({
@@ -2610,7 +2610,7 @@ describe('project health', () => {
         const program = createProgram()
 
         mockApi.getProjects.mockResolvedValue({
-            results: [{ id: 'proj-1', name: 'Work' }],
+            results: [{ id: 'proj-1', name: 'Work', workspaceId: 'ws-1' }],
             nextCursor: null,
         })
         // 03:30 UTC on Jan 2 is still the evening of Jan 1 in Chicago.
@@ -2630,7 +2630,7 @@ describe('project health', () => {
         const program = createProgram()
 
         mockApi.getProjects.mockResolvedValue({
-            results: [{ id: 'proj-1', name: 'Work' }],
+            results: [{ id: 'proj-1', name: 'Work', workspaceId: 'ws-1' }],
             nextCursor: null,
         })
         mockApi.getProjectHealth.mockResolvedValue({
@@ -2642,6 +2642,38 @@ describe('project health', () => {
         await program.parseAsync(['node', 'td', 'project', 'health', 'Work'])
 
         expect(getAccountTimezone).not.toHaveBeenCalled()
+    })
+})
+
+describe('project health on a personal project', () => {
+    let mockApi: MockApi
+
+    beforeEach(() => {
+        vi.clearAllMocks()
+        mockApi = setupApiMock()
+        mockApi.getProjects.mockResolvedValue({
+            results: [fixtures.projects.personal],
+            nextCursor: null,
+        })
+    })
+
+    const HEALTH_PLAN = 'Project health needs a workspace project on a Business plan'
+
+    it.each([
+        [['health'], [HEALTH_PLAN, 'For its progress, run: td project progress id:proj-personal']],
+        [['analyze-health'], [HEALTH_PLAN]],
+        [['analyze-health', '--dry-run'], [HEALTH_PLAN]],
+    ])('td project %j refuses it without calling the API', async ([command, ...flags], hints) => {
+        await expect(
+            createProgram().parseAsync(['node', 'td', 'project', command, 'Personal', ...flags]),
+        ).rejects.toMatchObject({
+            code: 'INSIGHTS_UNAVAILABLE',
+            message:
+                'Project health only covers workspace projects, and "Personal" is a personal project.',
+            hints,
+        })
+        expect(mockApi.getProjectHealth).not.toHaveBeenCalled()
+        expect(mockApi.analyzeProjectHealth).not.toHaveBeenCalled()
     })
 })
 
@@ -2776,7 +2808,7 @@ describe('project analyze-health', () => {
         const program = createProgram()
 
         mockApi.getProjects.mockResolvedValue({
-            results: [{ id: 'proj-1', name: 'Work' }],
+            results: [{ id: 'proj-1', name: 'Work', workspaceId: 'ws-1' }],
             nextCursor: null,
         })
         mockApi.analyzeProjectHealth.mockResolvedValue({
@@ -2796,7 +2828,7 @@ describe('project analyze-health', () => {
         const program = createProgram()
 
         mockApi.getProjects.mockResolvedValue({
-            results: [{ id: 'proj-1', name: 'Work' }],
+            results: [{ id: 'proj-1', name: 'Work', workspaceId: 'ws-1' }],
             nextCursor: null,
         })
 
@@ -2810,7 +2842,7 @@ describe('project analyze-health', () => {
         const program = createProgram()
 
         mockApi.getProjects.mockResolvedValue({
-            results: [{ id: 'proj-1', name: 'Work' }],
+            results: [{ id: 'proj-1', name: 'Work', workspaceId: 'ws-1' }],
             nextCursor: null,
         })
         mockApi.analyzeProjectHealth.mockResolvedValue({

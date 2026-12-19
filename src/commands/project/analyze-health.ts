@@ -2,6 +2,7 @@ import { printDryRun } from '@todoist/cli-core'
 import chalk from 'chalk'
 import { getApi } from '../../lib/api/core.js'
 import { resolveProjectRef } from '../../lib/refs.js'
+import { assertHealthProject } from './helpers.js'
 
 export async function analyzeHealth(
     ref: string,
@@ -9,6 +10,7 @@ export async function analyzeHealth(
 ): Promise<void> {
     const api = await getApi()
     const project = await resolveProjectRef(api, ref)
+    assertHealthProject(project)
 
     if (options.dryRun) {
         printDryRun('trigger health analysis', { Project: project.name })
