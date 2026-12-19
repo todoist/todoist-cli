@@ -285,18 +285,19 @@ describe('completed command', () => {
         expect(mockApi.getCompletedTasksByCompletionDate).not.toHaveBeenCalled()
     })
 
-    it('rejects ranges where until is not later than since', async () => {
-        const program = createProgram()
-
+    it.each([
+        ['2026-08-07', '2026-08-06'],
+        ['2026-08-07T09:00', '2026-08-07T09:00'],
+    ])('rejects --since %s --until %s, which is not later', async (since, until) => {
         await expect(
-            program.parseAsync([
+            createProgram().parseAsync([
                 'node',
                 'td',
                 'completed',
                 '--since',
-                '2026-08-07',
+                since,
                 '--until',
-                '2026-08-07',
+                until,
             ]),
         ).rejects.toMatchObject({
             code: 'INVALID_DATE_RANGE',
@@ -319,6 +320,22 @@ describe('completed command', () => {
         ).rejects.toMatchObject({
             hints: ['Received --since 2026-08-08 --until 2026-08-07T23:59:59Z'],
         })
+    })
+
+    it('searches all of a day given as both --since and --until', async () => {
+        await createProgram().parseAsync([
+            'node',
+            'td',
+            'completed',
+            '--since',
+            '2026-08-07',
+            '--until',
+            '2026-08-07',
+        ])
+
+        expect(mockApi.getCompletedTasksByCompletionDate).toHaveBeenCalledWith(
+            expect.objectContaining({ since: '2026-08-07', until: '2026-08-08' }),
+        )
     })
 
     it('shows "No completed tasks" when empty', async () => {

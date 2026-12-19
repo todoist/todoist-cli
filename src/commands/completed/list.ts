@@ -63,8 +63,9 @@ function boundInstant(bound: DateTimeFlag, timezone: string | undefined): number
 
 /**
  * Reads `--since` and `--until` as the days or moments the API takes, checking the range.
- * `--until` is exclusive, so an end-of-day timestamp such as `T23:59:59Z` ends at the start of
- * the next day. A range longer than the API allows keeps its most recent part.
+ * `--until` is exclusive, so an end-of-day timestamp such as `T23:59:59Z`, or the same day as
+ * `--since`, ends at the start of the next day. A range longer than the API allows keeps its
+ * most recent part.
  */
 async function readCompletionDateRange(
     sinceFlag: string,
@@ -72,9 +73,13 @@ async function readCompletionDateRange(
 ): Promise<CompletionRange> {
     const sinceBound = parseDateTimeOption(sinceFlag, '--since')
     const untilFlagBound = parseDateTimeOption(untilFlag, '--until')
-    const untilBound = untilFlagBound.endOfDay
-        ? { date: addDays(untilFlagBound.date, 1), endOfDay: false }
-        : untilFlagBound
+    // `--until` is exclusive, so a day it shares with `--since` would be empty: search all of it.
+    const sameDay =
+        !sinceBound.time && !untilFlagBound.time && sinceBound.date === untilFlagBound.date
+    const untilBound =
+        untilFlagBound.endOfDay || sameDay
+            ? { date: addDays(untilFlagBound.date, 1), endOfDay: false }
+            : untilFlagBound
     const since = formatBound(sinceBound)
     const until = formatBound(untilBound)
     // Comparing a time with an offset to one on the account's clock needs the account's zone.
