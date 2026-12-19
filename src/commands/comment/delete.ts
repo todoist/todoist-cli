@@ -1,7 +1,7 @@
 import { printDryRun } from '@todoist/cli-core'
 import { getApi } from '../../lib/api/core.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { lenientIdRef } from '../../lib/refs.js'
+import { lenientIdRef, withIdKindHint } from '../../lib/refs.js'
 import { truncateForDisplay } from '../../lib/text.js'
 
 export async function deleteComment(
@@ -11,7 +11,7 @@ export async function deleteComment(
     const id = lenientIdRef(commentId, 'comment')
 
     const api = await getApi()
-    const comment = await api.getComment(id)
+    const comment = await withIdKindHint(api, id, 'comment', () => api.getComment(id))
     const preview = truncateForDisplay(comment.content, 50)
 
     if (options.dryRun) {

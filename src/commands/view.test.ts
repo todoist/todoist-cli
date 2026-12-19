@@ -1,5 +1,5 @@
 import { captureConsole, captureStream, createTestProgram } from '@todoist/cli-core/testing'
-import { TodoistRequestError } from '@todoist/sdk'
+import { type Project, TodoistRequestError } from '@todoist/sdk'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../lib/api/core.js', async (importOriginal) => {
@@ -27,7 +27,7 @@ import { fetchFilters } from '../lib/api/filters.js'
 import { usageTracking } from '../lib/usage-tracking.js'
 import { setupApiMock } from '../test-support/api-mock.js'
 import { fixtures, makeFilter } from '../test-support/fixtures.js'
-import { type MockApi } from '../test-support/mock-api.js'
+import { fullProjectData, type MockApi } from '../test-support/mock-api.js'
 import { registerViewCommand } from './view.js'
 
 const mockFetchFilters = vi.mocked(fetchFilters)
@@ -371,21 +371,59 @@ describe('view command', () => {
             mockApi.getComment.mockRejectedValue(notFound())
         })
 
+        /** Finds `found` for `ID` only, so a lookup by any other ID misses. */
+        function onlyForId<T>(found: T) {
+            return async (id: string) => {
+                if (id !== ID) throw notFound()
+                return found
+            }
+        }
+
         it.each([
-            ['task', () => mockApi.getTask.mockResolvedValue({ ...fixtures.tasks.basic, id: ID })],
+            [
+                'task',
+                () =>
+                    mockApi.getTask.mockImplementation(
+                        onlyForId({ ...fixtures.tasks.basic, id: ID }),
+                    ),
+                [`id:${ID}`, '--json'],
+            ],
             [
                 'project',
-                () => mockApi.getProject.mockResolvedValue({ ...fixtures.projects.work, id: ID }),
+                () =>
+                    mockApi.getProject.mockImplementation(
+                        onlyForId({ ...fixtures.projects.work, id: ID }),
+                    ),
+                ['--json', ID],
+            ],
+            [
+                'project',
+                () =>
+                    mockApi.getFullProject.mockImplementation(
+                        onlyForId(
+                            fullProjectData({
+                                ...fixtures.projects.work,
+                                id: ID,
+                                workspaceId: 'ws-1',
+                                role: null,
+                            } as Project),
+                        ),
+                    ),
+                [ID, '--json'],
             ],
             [
                 'comment',
-                () => mockApi.getComment.mockResolvedValue({ ...fixtures.comments.basic, id: ID }),
+                () =>
+                    mockApi.getComment.mockImplementation(
+                        onlyForId({ ...fixtures.comments.basic, id: ID }),
+                    ),
+                ['--json', `id:${ID}`],
             ],
-        ])('routes an ID that names a %s to its view', async (kind, mockFound) => {
+        ])('routes an ID that names a %s to its view', async (kind, mockFound, args) => {
             mockFound()
             usageTracking.setCommand('view')
 
-            await createProgram().parseAsync(['node', 'td', 'view', `id:${ID}`, '--json'])
+            await createProgram().parseAsync(['node', 'td', 'view', ...args])
 
             expect(usageTracking.headers()['cli-command']).toBe(`${kind}:view`)
             const output = consoleSpy.mock.calls.map((c: unknown[]) => c[0]).join('\n')

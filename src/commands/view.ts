@@ -3,6 +3,7 @@ import { getApi } from '../lib/api/core.js'
 import { CliError } from '../lib/errors.js'
 import {
     classifyTodoistUrl,
+    extractId,
     findIdKind,
     isCurrentId,
     isIdRef,
@@ -12,6 +13,10 @@ import { usageTracking } from '../lib/usage-tracking.js'
 
 function looksLikeTodoistAppUrl(token: string): boolean {
     return /^https?:\/\/app\.todoist\.com\/app\/\S+/.test(token)
+}
+
+function looksLikeViewId(token: string): boolean {
+    return isCurrentId(isIdRef(token) ? token.slice(3) : token)
 }
 
 function extractViewInvocation(
@@ -29,14 +34,15 @@ function extractViewInvocation(
     if (viewIndex === -1) return { url: parsedUrl, passthroughArgs: parsedArgs }
 
     const tokensAfterView = rawArgs.slice(viewIndex + 1)
-    const urlIndex = tokensAfterView.findIndex((token: string) => looksLikeTodoistAppUrl(token))
-    if (urlIndex === -1) return { url: parsedUrl, passthroughArgs: parsedArgs }
+    const urlIndex = tokensAfterView.findIndex(looksLikeTodoistAppUrl)
+    const refIndex = urlIndex === -1 ? tokensAfterView.findIndex(looksLikeViewId) : urlIndex
+    if (refIndex === -1) return { url: parsedUrl, passthroughArgs: parsedArgs }
 
     return {
-        url: tokensAfterView[urlIndex],
+        url: tokensAfterView[refIndex],
         passthroughArgs: [
-            ...tokensAfterView.slice(0, urlIndex),
-            ...tokensAfterView.slice(urlIndex + 1),
+            ...tokensAfterView.slice(0, refIndex),
+            ...tokensAfterView.slice(refIndex + 1),
         ],
     }
 }
@@ -61,7 +67,7 @@ type ViewRoute = TodoistRoute | { kind: 'entity'; entityType: 'comment'; id: str
 
 /** The view for what a bare or `id:` ID names: a task, project or comment. */
 async function routeForId(ref: string): Promise<ViewRoute> {
-    const id = isIdRef(ref) ? ref.slice(3) : ref
+    const id = isIdRef(ref) ? extractId(ref) : ref
     if (!isCurrentId(id)) {
         throw new CliError('INVALID_URL', `Not a recognized Todoist URL or ID: ${ref}`, [
             'Pass a Todoist app URL, or a 16-character ID such as id:6Jf8VQXxpwv56VQ7',

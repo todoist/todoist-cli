@@ -315,7 +315,7 @@ const ID_KINDS: readonly IdKind[] = ['task', 'project', 'section', 'comment']
 
 const FETCH_BY_KIND: Record<IdKind, (api: TodoistApi, id: string) => Promise<unknown>> = {
     task: (api, id) => api.getTask(id),
-    project: (api, id) => getProjectIncludingUnjoined(api, id),
+    project: (api, id) => api.getProject(id),
     section: (api, id) => api.getSection(id),
     comment: (api, id) => api.getComment(id),
 }
@@ -325,9 +325,11 @@ export function isCurrentId(id: string): boolean {
 }
 
 /**
- * Which of `kinds` a current ID names, looked up one kind at a time. Tasks,
- * projects, sections and comments share one ID space, so at most one matches.
- * Only a 404 counts as a miss: any other failure is thrown.
+ * Which of `kinds` a current ID names, looked up one kind at a time, so a task
+ * costs one request. Tasks, projects, sections and comments share one ID
+ * space, so at most one matches. A workspace project the user hasn't joined is
+ * looked for last, since that lookup downloads the whole project. Only a 404
+ * counts as a miss: any other failure is thrown.
  */
 export async function findIdKind(
     api: TodoistApi,
@@ -342,7 +344,26 @@ export async function findIdKind(
             if (!isNotFoundError(error)) throw error
         }
     }
+    if (kinds.includes('project') && (await getFullProjectRecord(api, id))) return 'project'
     return undefined
+}
+
+/** The hint for a current ID that names another kind of object than `expected`, if it does. */
+async function idKindHint(
+    api: TodoistApi,
+    ref: string,
+    expected: IdKind,
+): Promise<string | undefined> {
+    const id = isIdRef(ref) ? extractId(ref) : ref
+    if (!isCurrentId(id)) return undefined
+    const kind = await findIdKind(
+        api,
+        id,
+        ID_KINDS.filter((other) => other !== expected),
+    )
+    if (!kind) return undefined
+    const view = kind === 'section' ? '' : `: td ${kind} view id:${id}`
+    return `${id} is the ID of a ${kind}, not a ${expected}${view}`
 }
 
 /**
@@ -358,19 +379,13 @@ export async function withIdKindHint<T>(
     try {
         return await resolve()
     } catch (error) {
-        const id = isIdRef(ref) ? ref.slice(3) : ref
         const missing =
             isNotFoundError(error) ||
             (error instanceof CliError && error.code === `${expected.toUpperCase()}_NOT_FOUND`)
-        if (!missing || !isCurrentId(id)) throw error
-        const kind = await findIdKind(
-            api,
-            id,
-            ID_KINDS.filter((other) => other !== expected),
-        )
-        if (!kind) throw error
-        const view = kind === 'section' ? '' : `: td ${kind} view id:${id}`
-        const hint = `${id} is the ID of a ${kind}, not a ${expected}${view}`
+        if (!missing) throw error
+        // The hint is extra: if looking for it fails (a rate limit, say), report the original error.
+        const hint = await idKindHint(api, ref, expected).catch(() => undefined)
+        if (!hint) throw error
         if (error instanceof CliError) {
             throw new CliError(
                 error.code,
