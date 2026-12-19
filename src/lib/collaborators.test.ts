@@ -127,9 +127,16 @@ describe('resolveAssigneeIds', () => {
         expect(ids).toEqual(new Map([['akim@example.org', 'user-3']]))
     })
 
-    it('rejects a name in a project nobody else is in', async () => {
-        await expect(
-            resolveAssigneeIds(api, ['Alice Example'], fixtures.projects.work),
-        ).rejects.toMatchObject({ code: 'NOT_SHARED' })
+    it.each([
+        [fixtures.projects.work, 'Cannot assign tasks in non-shared projects.'],
+        [
+            { ...fixtures.projects.work, inboxProject: true },
+            'Tasks in the Inbox cannot have assignees: the Inbox cannot be shared.',
+        ],
+    ])('rejects a name in a project nobody else is in: %#', async (project, message) => {
+        await expect(resolveAssigneeIds(api, ['Alice Example'], project)).rejects.toMatchObject({
+            code: 'NOT_SHARED',
+            message,
+        })
     })
 })
