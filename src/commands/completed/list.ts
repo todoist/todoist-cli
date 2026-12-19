@@ -25,14 +25,24 @@ interface CompletedListOptions extends PaginatedViewOptions {
 const MAX_COMPLETION_DATE_RANGE_DAYS = 93
 const DAY_IN_MS = 24 * 60 * 60 * 1000
 
-function validateCompletionDateRange(since: string, until: string): void {
-    const sinceTimestamp = parseDateOption(since, '--since')
-    const untilTimestamp = parseDateOption(until, '--until')
+/**
+ * Reads `--since` and `--until` as the days the API takes, checking the range. `--until` is
+ * exclusive, so an end-of-day timestamp such as `T23:59:59Z` ends at the start of the next day.
+ */
+function readCompletionDateRange(
+    sinceFlag: string,
+    untilFlag: string,
+): { since: string; until: string } {
+    const since = parseDateOption(sinceFlag, '--since').date
+    const untilDay = parseDateOption(untilFlag, '--until')
+    const until = untilDay.endOfDay ? addDays(untilDay.date, 1) : untilDay.date
+    const sinceTimestamp = Date.parse(`${since}T00:00:00Z`)
+    const untilTimestamp = Date.parse(`${until}T00:00:00Z`)
     const rangeDays = (untilTimestamp - sinceTimestamp) / DAY_IN_MS
 
     if (rangeDays <= 0) {
         throw new CliError('INVALID_DATE_RANGE', '--until must be later than --since', [
-            `Received --since ${since} --until ${until}`,
+            `Received --since ${sinceFlag} --until ${untilFlag}`,
         ])
     }
 
@@ -48,6 +58,7 @@ function validateCompletionDateRange(since: string, until: string): void {
             ],
         )
     }
+    return { since, until }
 }
 
 export async function listCompleted(options: CompletedListOptions): Promise<void> {
@@ -72,12 +83,9 @@ export async function listCompleted(options: CompletedListOptions): Promise<void
         isSearch || (options.since && options.until)
             ? undefined
             : formatDateInTimezone(new Date(), await getAccountTimezone())
-    const since = isSearch ? undefined : (options.since ?? today)
-    const until = isSearch ? undefined : (options.until ?? (today && addDays(today, 1)))
-
-    if (!isSearch) {
-        validateCompletionDateRange(since!, until!)
-    }
+    const range = isSearch
+        ? undefined
+        : readCompletionDateRange(options.since ?? today!, options.until ?? addDays(today!, 1))
 
     const api = await getApi()
 
@@ -89,7 +97,7 @@ export async function listCompleted(options: CompletedListOptions): Promise<void
 
     const { results: tasks, nextCursor } = await paginate(
         async (cursor, limit) => {
-            if (isSearch) {
+            if (!range) {
                 const resp = await api.searchCompletedTasks({
                     query: options.search!,
                     cursor: cursor ?? undefined,
@@ -98,8 +106,8 @@ export async function listCompleted(options: CompletedListOptions): Promise<void
                 return { results: resp.items, nextCursor: resp.nextCursor }
             }
             const resp = await api.getCompletedTasksByCompletionDate({
-                since: since!,
-                until: until!,
+                since: range.since,
+                until: range.until,
                 projectId,
                 cursor: cursor ?? undefined,
                 limit,
@@ -191,11 +199,9 @@ export async function listCompleted(options: CompletedListOptions): Promise<void
         return
     }
 
-    const header = isSearch
-        ? chalk.bold(`Completed (${tasks.length}) - search: "${options.search}"`)
-        : chalk.bold(
-              `Completed (${tasks.length}) - ${since === until ? since : `${since} to ${until}`}`,
-          )
+    const header = range
+        ? chalk.bold(`Completed (${tasks.length}) - ${range.since} to ${range.until}`)
+        : chalk.bold(`Completed (${tasks.length}) - search: "${options.search}"`)
     console.log(header)
     console.log('')
 

@@ -223,6 +223,17 @@ describe('activity command', () => {
             )
         })
 
+        it('reads a date padded to the start or end of its day as that day', async () => {
+            await runActivity('--since', '2025-01-01T00:00:00Z', '--until', '2025-01-10T23:59:59Z')
+
+            expect(mockApi.getActivityLogs).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    dateFrom: '2025-01-01T00:00:00Z',
+                    dateTo: '2025-01-11T00:00:00Z',
+                }),
+            )
+        })
+
         it("reads the days in the account's time zone", async () => {
             vi.mocked(getAccountTimezone).mockResolvedValueOnce('America/Chicago')
 
