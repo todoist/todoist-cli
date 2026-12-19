@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../auth.js', async (importOriginal) => {
     const actual = await importOriginal<typeof import('../auth.js')>()
@@ -472,5 +472,56 @@ describe('wrapApiError → project insights refusals', () => {
         expect(wrapped.code).toBe(row.code)
         expect(wrapped.message).toBe(row.message)
         expect(wrapped.hints).toEqual(row.hints)
+    })
+})
+
+describe('wrapApiError → RATE_LIMITED', () => {
+    beforeEach(() => {
+        vi.useFakeTimers()
+        vi.setSystemTime(new Date('2026-12-18T15:25:00Z'))
+    })
+
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
+    it.each([
+        [
+            { error_extra: { retry_after: 1280 } },
+            'Todoist is rate limiting this account for about 22 minutes, until 15:47 UTC',
+        ],
+        [
+            { error_extra: { retry_after: 30 } },
+            'Todoist is rate limiting this account for 30 seconds, until 15:26 UTC',
+        ],
+        [
+            { retry_after: 1280 },
+            'Todoist is rate limiting this account for about 22 minutes, until 15:47 UTC',
+        ],
+        [
+            { error_extra: { retry_after: 32_400 } },
+            'Todoist is rate limiting this account for about 540 minutes, until 00:25 UTC on 2026-12-19',
+        ],
+        [{ error_extra: {} }, 'Todoist is rate limiting this account for a few minutes'],
+        [
+            { error_extra: { retry_after: '' } },
+            'Todoist is rate limiting this account for a few minutes',
+        ],
+        [
+            { error_extra: { retry_after: 200_000 } },
+            'Todoist is rate limiting this account for a few minutes',
+        ],
+    ])('says how long the limit lasts for %j', async (body, wait) => {
+        const wrapped = (await wrapApiError(
+            new TodoistRequestError('HTTP 429: Too Many Requests', 429, {
+                error: 'Too many requests',
+                ...body,
+            }),
+        )) as CliError
+
+        expect(wrapped.code).toBe('RATE_LIMITED')
+        expect(wrapped.hints).toEqual([
+            `${wait}. Don't retry before then: most td commands share this limit`,
+        ])
     })
 })
