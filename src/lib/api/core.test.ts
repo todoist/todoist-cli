@@ -373,3 +373,23 @@ describe('wrapApiError → Sync API failures', () => {
         expect(wrapped).not.toBeInstanceOf(SyncCommandError)
     })
 })
+
+describe('wrapApiError → INVALID_FILTER_QUERY', () => {
+    it('explains how to fix a filter query Todoist cannot parse', async () => {
+        const wrapped = (await wrapApiError(
+            new TodoistRequestError('HTTP 400: Bad Request', 400, {
+                error: 'Invalid search query',
+                error_code: 55,
+                error_tag: 'INVALID_SEARCH_QUERY',
+            }),
+        )) as CliError
+
+        expect(wrapped.code).toBe('INVALID_FILTER_QUERY')
+        expect(wrapped.message).toBe('Invalid search query')
+        expect(wrapped.hints).toEqual([
+            'Join conditions with & (and), | (or) and ! (not), never the words AND, OR or NOT, and close every parenthesis',
+            'Name a project with # and a label with @, as in "#Inbox" or "@urgent"',
+            'Filters find active tasks only: use td completed list for finished ones',
+        ])
+    })
+})

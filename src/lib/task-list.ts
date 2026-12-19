@@ -10,6 +10,7 @@ import chalk from 'chalk'
 import { getApi, type Project, type Section } from './api/core.js'
 import { CollaboratorCache, formatAssignee } from './collaborators.js'
 import { CliError } from './errors.js'
+import { asSingleFilterQuery } from './filter-query.js'
 import type { PaginatedViewOptions } from './options.js'
 import {
     formatNextCursorFooter,
@@ -339,10 +340,11 @@ export async function listTasksForProject(
     let nextCursor: string | null
 
     const builtFilter = buildFilterQuery(options)
-    const filterQuery = options.filter
+    const rawFilter = options.filter ? asSingleFilterQuery(options.filter) : ''
+    const filterQuery = rawFilter
         ? builtFilter
-            ? `(${options.filter}) & (${builtFilter})`
-            : options.filter
+            ? `(${rawFilter}) & (${builtFilter})`
+            : rawFilter
         : builtFilter
 
     // A section or parent task names its project without the caller resolving it.
