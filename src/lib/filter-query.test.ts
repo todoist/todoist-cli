@@ -26,11 +26,12 @@ describe('asSingleFilterQuery', () => {
         ['today,, ', 'today'],
         [String.raw`#Research\, Inc`, String.raw`#Research\, Inc`],
         ['   ', ''],
+        ['(today', '(today'],
     ])('reads %j as %j', (filter, query) => {
         expect(asSingleFilterQuery(filter)).toBe(query)
     })
 
-    it.each(['p1 & (today, overdue)', '(today), overdue)'])(
+    it.each(['p1 & (today, overdue)', '(today), overdue)', '(today, overdue'])(
         'refuses %j, whose lists do not close their own parentheses',
         (filter) => {
             expect(() => asSingleFilterQuery(filter)).toThrow(

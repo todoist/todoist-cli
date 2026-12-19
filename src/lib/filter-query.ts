@@ -46,12 +46,12 @@ export function splitFilterQueries(query: string): string[] {
 /**
  * A filter as one query, for combining with other conditions. Todoist's filter
  * search refuses a query with several lists, so they are joined with `|` and
- * searched at once. A list that doesn't close its own parentheses could pair
- * with another's once joined, so it is refused.
+ * searched at once. When there are several, a list that doesn't close its own
+ * parentheses could pair with another's once joined, so it is refused.
  */
 export function asSingleFilterQuery(filter: string): string {
     const { lists, unbalanced } = splitFilterLists(filter)
-    if (unbalanced) {
+    if (unbalanced && lists.length > 1) {
         throw new CliError(
             'INVALID_FILTER_QUERY',
             'A comma ends a filter list even inside parentheses, so each list must close its own.',

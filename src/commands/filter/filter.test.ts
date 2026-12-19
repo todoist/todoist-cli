@@ -976,18 +976,21 @@ describe('filter show', () => {
         ).rejects.toHaveProperty('code', 'AMBIGUOUS_FILTER')
     })
 
-    it('throws INVALID_FILTER_QUERY for invalid filter syntax', async () => {
+    it("passes on Todoist's refusal of the filter's query as it is", async () => {
         const program = createProgram()
 
         mockFetchFilters.mockResolvedValue([
             makeFilter({ id: 'filter-1', name: 'Bad', query: '(((' }),
         ])
+        // What getApi turns Todoist's INVALID_SEARCH_QUERY into.
+        const refusal = new CliError('INVALID_FILTER_QUERY', 'Invalid search query', [
+            'Join conditions with &, | and !',
+        ])
+        mockApi.getTasksByFilter.mockRejectedValue(refusal)
 
-        mockApi.getTasksByFilter.mockRejectedValue(new Error('HTTP 400: Bad Request'))
-
-        await expect(
-            program.parseAsync(['node', 'td', 'filter', 'show', 'Bad']),
-        ).rejects.toHaveProperty('code', 'INVALID_FILTER_QUERY')
+        await expect(program.parseAsync(['node', 'td', 'filter', 'show', 'Bad'])).rejects.toBe(
+            refusal,
+        )
     })
 })
 

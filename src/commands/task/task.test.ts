@@ -2635,7 +2635,10 @@ describe('task list --filter', () => {
         )
     })
 
-    it('searches a comma-separated list as one query beside the other flags', async () => {
+    it.each([
+        [[], '(today) | (overdue)'],
+        [['--priority', 'p1'], '((today) | (overdue)) & (p1)'],
+    ])('searches a comma-separated list as one query with flags %j', async (flags, query) => {
         captureConsole()
         mockApi.getTasksByFilter.mockResolvedValue({ results: [], nextCursor: null })
 
@@ -2646,14 +2649,11 @@ describe('task list --filter', () => {
             'list',
             '--filter',
             'today, overdue',
-            '--priority',
-            'p1',
+            ...flags,
             '--json',
         ])
 
-        expect(mockApi.getTasksByFilter).toHaveBeenCalledWith(
-            expect.objectContaining({ query: '((today) | (overdue)) & (p1)' }),
-        )
+        expect(mockApi.getTasksByFilter).toHaveBeenCalledWith(expect.objectContaining({ query }))
     })
 })
 
