@@ -19,6 +19,7 @@ export type ErrorCode =
     | 'TOKEN_FROM_ENV'
     // API & network
     | 'API_ERROR'
+    | 'FILTER_SCOPE_IGNORED'
     | 'INTERNAL_ERROR'
     | 'RATE_LIMITED'
     | 'REGISTRY_ERROR'

@@ -451,6 +451,34 @@ export async function resolveSectionId(
 }
 
 /**
+ * The section a ref names, with its project. A name is looked up in
+ * `projectId`, which it needs; an ID is fetched, and must be in `projectId`
+ * when one is given.
+ */
+export async function resolveSectionRef(
+    api: TodoistApi,
+    ref: string,
+    projectId: string | null,
+): Promise<Pick<Section, 'id' | 'projectId'>> {
+    if (projectId && !isIdRef(ref)) {
+        return { id: await resolveSectionId(api, ref, projectId), projectId }
+    }
+    const id = isIdRef(ref) ? extractId(ref) : looksLikeRawId(ref) ? ref : undefined
+    if (!id) {
+        throw new CliError(
+            'PROJECT_REQUIRED',
+            'The --project flag is required when using --section with a name.',
+            ['Use id:xxx format to specify section by ID without a project.'],
+        )
+    }
+    const section = await api.getSection(id)
+    if (projectId && section.projectId !== projectId) {
+        throw new CliError('SECTION_NOT_FOUND', `Section id:${id} is not in that project.`)
+    }
+    return section
+}
+
+/**
  * Finds a section of a project by name or ID, among the project's active
  * sections or among its archived ones. Every page is loaded, so a match on
  * a later page is still found.

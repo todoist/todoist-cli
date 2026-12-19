@@ -1710,6 +1710,112 @@ describe('task list --parent', () => {
     })
 })
 
+describe('task list scoped to a project, section or parent', () => {
+    let mockApi: MockApi
+    const workTask = {
+        ...fixtures.tasks.basic,
+        projectId: 'proj-work',
+        sectionId: 'sec-1',
+        parentId: 'task-parent',
+    }
+
+    beforeEach(() => {
+        vi.clearAllMocks()
+        mockApi = setupApiMock()
+        mockApi.getProject.mockResolvedValue(fixtures.projects.work)
+        mockApi.getSection.mockResolvedValue(fixtures.sections.planning)
+        mockApi.getSections.mockResolvedValue({
+            results: [fixtures.sections.planning],
+            nextCursor: null,
+        })
+        mockApi.getTask.mockResolvedValue({
+            ...fixtures.tasks.parent,
+            id: 'task-parent',
+            projectId: 'proj-work',
+        })
+        mockApi.getTasks.mockResolvedValue({ results: [workTask], nextCursor: null })
+        mockApi.getTasksByFilter.mockResolvedValue({ results: [workTask], nextCursor: null })
+    })
+
+    function listTasks(...args: string[]) {
+        captureConsole()
+        return createProgram().parseAsync(['node', 'td', 'task', 'list', ...args, '--json'])
+    }
+
+    it.each([
+        [['--project', 'id:proj-work', '--filter', 'search: milk'], { projectId: 'proj-work' }],
+        [
+            ['--parent', 'id:task-parent', '--priority', 'p1'],
+            { projectId: 'proj-work', parentId: 'task-parent' },
+        ],
+        [
+            ['--section', 'id:sec-1', '--label', 'work'],
+            { projectId: 'proj-work', sectionId: 'sec-1' },
+        ],
+    ])('narrows the filter search on the server for %j', async (args, scope) => {
+        await listTasks(...args)
+
+        expect(mockApi.getTasksByFilter).toHaveBeenCalledWith({
+            query: expect.any(String),
+            ...scope,
+            cursor: undefined,
+            limit: 200,
+        })
+    })
+
+    it('lists a section without a filter', async () => {
+        await listTasks('--section', 'id:sec-1')
+
+        expect(mockApi.getTasks).toHaveBeenCalledWith({
+            projectId: 'proj-work',
+            sectionId: 'sec-1',
+            cursor: undefined,
+            limit: 200,
+        })
+    })
+
+    it('finds a section by name in --project', async () => {
+        await listTasks('--project', 'id:proj-work', '--section', 'planning')
+
+        expect(mockApi.getSections).toHaveBeenCalledWith({ projectId: 'proj-work' })
+        expect(mockApi.getTasks).toHaveBeenCalledWith(
+            expect.objectContaining({ sectionId: 'sec-1' }),
+        )
+    })
+
+    it('needs --project for a section name', async () => {
+        await expect(listTasks('--section', 'Planning')).rejects.toHaveProperty(
+            'code',
+            'PROJECT_REQUIRED',
+        )
+    })
+
+    it('refuses a section outside --project', async () => {
+        mockApi.getSection.mockResolvedValue({ ...fixtures.sections.planning, projectId: 'proj-1' })
+
+        await expect(
+            listTasks('--project', 'id:proj-work', '--section', 'id:sec-1'),
+        ).rejects.toHaveProperty('code', 'SECTION_NOT_FOUND')
+        expect(mockApi.getTasks).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        [['--project', 'id:proj-work'], { projectId: 'proj-other' }],
+        [['--section', 'id:sec-1'], { sectionId: 'sec-other' }],
+        [['--parent', 'id:task-parent'], { parentId: 'task-other' }],
+    ])('fails rather than list a filter match outside %j', async (args, outside) => {
+        mockApi.getTasksByFilter.mockResolvedValue({
+            results: [{ ...workTask, ...outside }],
+            nextCursor: null,
+        })
+
+        await expect(listTasks(...args, '--filter', 'search: milk')).rejects.toHaveProperty(
+            'code',
+            'FILTER_SCOPE_IGNORED',
+        )
+    })
+})
+
 describe('task commands on a workspace project the user has not joined', () => {
     let mockApi: MockApi
     const task = {
@@ -1775,6 +1881,28 @@ describe('task commands on a workspace project the user has not joined', () => {
             expect(mockApi.getTasksByFilter).not.toHaveBeenCalled()
         },
     )
+
+    it('task list --section refuses filter flags for a section of it', async () => {
+        mockApi.getSection.mockResolvedValue({
+            ...fixtures.sections.planning,
+            id: 'sec-u',
+            projectId: 'unjoined1',
+        })
+
+        await expect(
+            createProgram().parseAsync([
+                'node',
+                'td',
+                'task',
+                'list',
+                '--section',
+                'id:sec-u',
+                '--priority',
+                'p1',
+            ]),
+        ).rejects.toHaveProperty('code', 'CONFLICTING_OPTIONS')
+        expect(mockApi.getTasksByFilter).not.toHaveBeenCalled()
+    })
 
     it('task list --project --json lists its tasks', async () => {
         const consoleSpy = captureConsole()

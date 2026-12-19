@@ -219,7 +219,7 @@ New subcommand? Copy a sibling in the target group, wire it in that group's
   won't refuse these itself
 - **`refs.ts`** — `isIdRef`, `extractId`, `looksLikeRawId`, `lenientIdRef`,
   `resolveTaskRef`, `resolveProjectRef`, `resolveProjectId`,
-  `resolveSectionId`, `resolveParentTaskId`, `resolveWorkspaceRef`,
+  `resolveSectionId`, `resolveSectionRef`, `resolveParentTaskId`, `resolveWorkspaceRef`,
   `resolveFolderRef`, `resolveAppRef`, `resolveFromList`,
   `getProjectIncludingUnjoined`, `parseTodoistUrl`, `classifyTodoistUrl`,
   `isNotFoundError`
