@@ -207,32 +207,24 @@ describe('stats goals', () => {
         expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining('Usage:'))
     })
 
-    it('errors on invalid daily goal', async () => {
-        const program = createProgram()
-
-        await expect(
-            program.parseAsync(['node', 'td', 'stats', 'goals', '--daily', 'abc']),
-        ).rejects.toThrow('non-negative number')
-    })
-
-    it('errors on negative daily goal', async () => {
-        const program = createProgram()
-
-        await expect(
-            program.parseAsync(['node', 'td', 'stats', 'goals', '--daily', '-5']),
-        ).rejects.toThrow('non-negative number')
-    })
-
     it.each([
-        ['a fraction', '--daily', '2.5'],
-        ['trailing text', '--daily', '5tasks'],
-        ['an exponent', '--weekly', '1e2'],
-    ])('rejects %s instead of saving a different goal', async (_, flag, value) => {
+        ['a word', '--daily', 'abc', 'Invalid daily goal: "abc"'],
+        ['a negative number', '--daily', '-5', 'Invalid daily goal: "-5"'],
+        ['a fraction', '--daily', '2.5', 'Invalid daily goal: "2.5"'],
+        ['trailing text', '--daily', '5tasks', 'Invalid daily goal: "5tasks"'],
+        ['an exponent', '--weekly', '1e2', 'Invalid weekly goal: "1e2"'],
+        [
+            'a number too large to hold exactly',
+            '--weekly',
+            '9007199254740993',
+            'Invalid weekly goal: "9007199254740993"',
+        ],
+    ])('rejects %s instead of saving a different goal', async (_, flag, value, message) => {
         const program = createProgram()
 
         await expect(
             program.parseAsync(['node', 'td', 'stats', 'goals', flag, value]),
-        ).rejects.toMatchObject({ code: 'INVALID_GOAL' })
+        ).rejects.toMatchObject({ code: 'INVALID_GOAL', message })
         expect(mockUpdateGoals).not.toHaveBeenCalled()
     })
 })

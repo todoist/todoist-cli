@@ -395,15 +395,20 @@ describe('settings update', () => {
     })
 
     it.each([
-        ['a duration', '1h'],
-        ['a fraction', '7.5'],
-        ['trailing text', '30min'],
-    ])('rejects %s instead of saving a different auto reminder', async (_, value) => {
+        ['a duration', '1h', 'Invalid auto reminder: "1h"'],
+        ['a fraction', '7.5', 'Invalid auto reminder: "7.5"'],
+        ['trailing text', '30min', 'Invalid auto reminder: "30min"'],
+        [
+            'a number too large to hold exactly',
+            '9007199254740993',
+            'Invalid auto reminder: "9007199254740993"',
+        ],
+    ])('rejects %s instead of saving a different auto reminder', async (_, value, message) => {
         const program = createProgram()
 
         await expect(
             program.parseAsync(['node', 'td', 'settings', 'update', '--auto-reminder', value]),
-        ).rejects.toMatchObject({ code: 'INVALID_AUTO_REMINDER' })
+        ).rejects.toMatchObject({ code: 'INVALID_AUTO_REMINDER', message })
         expect(mockUpdateUserSettings).not.toHaveBeenCalled()
     })
 

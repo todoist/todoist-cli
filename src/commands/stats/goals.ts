@@ -1,12 +1,11 @@
 import { printDryRun } from '@todoist/cli-core'
 import type { Command } from 'commander'
 import { updateGoals } from '../../lib/api/stats.js'
-import { CliError } from '../../lib/errors.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
 
 interface GoalsOptions {
-    daily?: string
-    weekly?: string
+    daily?: number
+    weekly?: number
     dryRun?: boolean
 }
 
@@ -20,23 +19,11 @@ export async function goalsCommand(options: GoalsOptions, command: Command): Pro
     const args: Parameters<typeof updateGoals>[0] = {}
 
     if (options.daily !== undefined) {
-        const daily = Number(options.daily)
-        if (!/^\d+$/.test(options.daily) || !Number.isSafeInteger(daily)) {
-            throw new CliError('INVALID_GOAL', 'Daily goal must be a non-negative number.', [
-                'Use a whole number of tasks, such as 5',
-            ])
-        }
-        args.dailyGoal = daily
+        args.dailyGoal = options.daily
     }
 
     if (options.weekly !== undefined) {
-        const weekly = Number(options.weekly)
-        if (!/^\d+$/.test(options.weekly) || !Number.isSafeInteger(weekly)) {
-            throw new CliError('INVALID_GOAL', 'Weekly goal must be a non-negative number.', [
-                'Use a whole number of tasks, such as 5',
-            ])
-        }
-        args.weeklyGoal = weekly
+        args.weeklyGoal = options.weekly
     }
 
     if (options.dryRun) {
