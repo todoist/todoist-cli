@@ -1,3 +1,9 @@
+## [8.0.2](https://github.com/todoist/todoist-cli/compare/v8.0.1...v8.0.2) (2026-12-19)
+
+### Bug Fixes
+
+* reject a non-whole number in every number flag ([#779](https://github.com/todoist/todoist-cli/issues/779)) ([ecc0297](https://github.com/todoist/todoist-cli/commit/ecc0297472867ffa795b3b64d56a35b7852cc8f7))
+
 ## [8.0.1](https://github.com/todoist/todoist-cli/compare/v8.0.0...v8.0.1) (2026-12-19)
 
 ### Bug Fixes
