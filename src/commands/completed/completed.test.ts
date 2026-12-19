@@ -131,6 +131,25 @@ describe('completed command', () => {
         )
     })
 
+    it.each([
+        ['2024-01-01T00:00:00Z', '2024-01-08T00:00:00Z', '2024-01-08'],
+        ['2024-01-01T00:00:00Z', '2024-01-07T23:59:59Z', '2024-01-08'],
+    ])('reads --since %s --until %s as days', async (sinceFlag, untilFlag, until) => {
+        await createProgram().parseAsync([
+            'node',
+            'td',
+            'completed',
+            '--since',
+            sinceFlag,
+            '--until',
+            untilFlag,
+        ])
+
+        expect(mockApi.getCompletedTasksByCompletionDate).toHaveBeenCalledWith(
+            expect.objectContaining({ since: '2024-01-01', until }),
+        )
+    })
+
     it('rejects date ranges longer than the API maximum', async () => {
         const program = createProgram()
 

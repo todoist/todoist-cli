@@ -139,15 +139,19 @@ function toApiInstant(instant: Date): string {
     return instant.toISOString().replace(/\.\d{3}Z$/, 'Z')
 }
 
-/** Checks `--since` and `--until` are dates, in order, before any request is made. */
-function checkDateFlags(since: string | undefined, until: string | undefined): void {
-    if (since) parseDateOption(since, '--since')
-    if (until) parseDateOption(until, '--until')
+/** Reads `--since` and `--until` as days, in order, before any request is made. */
+function readDateFlags(
+    sinceFlag: string | undefined,
+    untilFlag: string | undefined,
+): { since?: string; until?: string } {
+    const since = sinceFlag ? parseDateOption(sinceFlag, '--since').date : undefined
+    const until = untilFlag ? parseDateOption(untilFlag, '--until').date : undefined
     if (since && until && until < since) {
         throw new CliError('INVALID_DATE_RANGE', '--until must not be before --since', [
             `Received --since ${since} --until ${until}`,
         ])
     }
+    return { since, until }
 }
 
 /**
@@ -201,10 +205,10 @@ export function registerActivityCommand(program: Command): void {
         .action(async (options: ActivityOptions) => {
             const outputMode = resolveOutputMode(options)
 
-            checkDateFlags(options.since, options.until)
+            const { since, until } = readDateFlags(options.since, options.until)
             // Days are the account's, so look its time zone up alongside the other lookups.
             // It never rejects: a failed lookup falls back to the machine's zone.
-            let timezone = options.since || options.until ? getAccountTimezone() : undefined
+            let timezone = since || until ? getAccountTimezone() : undefined
 
             const api = await getApi()
 
@@ -224,7 +228,7 @@ export function registerActivityCommand(program: Command): void {
                 }
             }
 
-            const { dateFrom, dateTo } = dateRangeIn(options.since, options.until, await timezone)
+            const { dateFrom, dateTo } = dateRangeIn(since, until, await timezone)
 
             const targetLimit = options.limit ?? ACTIVITY_LIMIT
 

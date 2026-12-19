@@ -8,6 +8,7 @@ import {
     formatDateTime,
     formatWallClockInTimezone,
     moveInstantToDay,
+    parseDateOption,
     parseLocalDate,
     startOfDayInTimezone,
 } from './dates.js'
@@ -22,6 +23,34 @@ describe('addDays', () => {
         ['a week on', '2026-01-29', 7, '2026-02-05'],
     ])('counts %s', (_, day, days, expected) => {
         expect(addDays(day, days)).toBe(expected)
+    })
+})
+
+describe('parseDateOption', () => {
+    it.each([
+        ['2026-12-18', false],
+        ['2026-12-18T00:00', false],
+        ['2026-12-18T00:00:00Z', false],
+        ['2026-12-18T00:00:00.000+01:00', false],
+        ['20261218T000000Z', false],
+        ['2026-12-18T23:59', true],
+        ['2026-12-18T23:59:59Z', true],
+        ['2026-12-18T23:59:59.999-05:00', true],
+        ['2026-12-18t23:59:59z', true],
+    ])('reads %s as 2026-12-18 (end of day: %s)', (value, endOfDay) => {
+        expect(parseDateOption(value, '--since')).toEqual({ date: '2026-12-18', endOfDay })
+    })
+
+    it.each([
+        '2026-12-18T15:00:00Z',
+        '2026-12-18T00:00:01Z',
+        '2025-02-29T00:00:00Z',
+        '2026-12-18T',
+        '2026/12/18',
+    ])('refuses %s', (value) => {
+        expect(() => parseDateOption(value, '--until')).toThrow(
+            expect.objectContaining({ code: 'INVALID_DATE' }),
+        )
     })
 })
 

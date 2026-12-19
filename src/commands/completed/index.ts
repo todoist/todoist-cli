@@ -20,8 +20,14 @@ Examples:
         .command('list', { isDefault: true })
         .description('List completed tasks, or search by query')
         .option('--search <query>', 'Search completed tasks by query')
-        .option('--since <date>', 'Start date (YYYY-MM-DD), default: today; max range: 3 months')
-        .option('--until <date>', 'End date (YYYY-MM-DD), default: tomorrow; max range: 3 months')
+        .option(
+            '--since <date>',
+            'First day to include (YYYY-MM-DD), default: today; max range: 3 months',
+        )
+        .option(
+            '--until <date>',
+            'Day to stop before (YYYY-MM-DD), default: tomorrow; max range: 3 months',
+        )
         .option('--project <name>', 'Filter by project')
         .option('--limit <n>', 'Limit number of results (default: 300)', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)

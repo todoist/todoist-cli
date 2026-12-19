@@ -70,23 +70,38 @@ export function formatDateInTimezone(date: Date, timeZone?: string): string {
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 
 /**
- * Checks a `--since` / `--until` flag value is a real calendar date written as `YYYY-MM-DD`,
- * and returns that day's UTC midnight as a timestamp. Throws `INVALID_DATE` otherwise.
+ * A date padded into a timestamp at the first or last minute of its day, as scripts and agents
+ * often write one: `2026-12-01T00:00:00Z`, `2026-12-18T23:59:59.999+01:00`, `20261218T2359`.
+ * Any other time may be a local day converted to UTC, whose date is the wrong day, so it is
+ * not read as a date.
  */
-export function parseDateOption(value: string, option: '--since' | '--until'): number {
-    const match = DATE_PATTERN.exec(value)
+const PADDED_DATE_PATTERN =
+    /^(\d{4})-?(\d{2})-?(\d{2})T(?:00:?00(?::?00(?:\.0+)?)?|(23:?59)(?::?59(?:\.\d+)?)?)(?:Z|[+-]\d{2}(?::?\d{2})?)?$/i
+
+export type DateFlag = {
+    /** The day, as `YYYY-MM-DD`. */
+    date: string
+    /** Whether it was written as a timestamp at the end of that day, such as `T23:59:59Z`. */
+    endOfDay: boolean
+}
+
+/**
+ * Reads a `--since` / `--until` flag value as a real calendar date, written as `YYYY-MM-DD` or
+ * padded into a timestamp at the start or end of the day. Throws `INVALID_DATE` otherwise.
+ */
+export function parseDateOption(value: string, option: '--since' | '--until'): DateFlag {
+    const match = DATE_PATTERN.exec(value) ?? PADDED_DATE_PATTERN.exec(value)
     if (!match) {
         throw new CliError('INVALID_DATE', `Invalid ${option} date: "${value}"`, [
             `Use YYYY-MM-DD format, for example: ${option} 2026-08-07`,
         ])
     }
 
-    const [, yearString, monthString, dayString] = match
+    const [, yearString, monthString, dayString, endOfDay] = match
     const year = Number(yearString)
     const month = Number(monthString)
     const day = Number(dayString)
-    const timestamp = Date.UTC(year, month - 1, day)
-    const parsed = new Date(timestamp)
+    const parsed = new Date(Date.UTC(year, month - 1, day))
 
     if (
         parsed.getUTCFullYear() !== year ||
@@ -98,7 +113,7 @@ export function parseDateOption(value: string, option: '--since' | '--until'): n
         ])
     }
 
-    return timestamp
+    return { date: `${yearString}-${monthString}-${dayString}`, endOfDay: Boolean(endOfDay) }
 }
 
 // A time with `Z` or an offset is a fixed instant; without one it is a floating wall-clock time.
