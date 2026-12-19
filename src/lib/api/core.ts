@@ -336,6 +336,43 @@ function explainInsightsRefusal(
     return undefined
 }
 
+/** Longer than any real limit: a delay past it is a malformed response. */
+const MAX_RATE_LIMIT_SECONDS = 86_400
+
+/** The wait a rate-limited request was given, when the API sent a usable one. */
+function retryAfterSeconds(error: TodoistRequestError): number | undefined {
+    const data = error.responseData
+    if (typeof data !== 'object' || data === null) return undefined
+    const { error_extra: extra, retry_after: topLevel } = data as {
+        error_extra?: { retry_after?: unknown }
+        retry_after?: unknown
+    }
+    const seconds = Number(extra?.retry_after ?? topLevel)
+    return Number.isFinite(seconds) && seconds >= 0 && seconds <= MAX_RATE_LIMIT_SECONDS
+        ? Math.max(1, Math.ceil(seconds))
+        : undefined
+}
+
+/**
+ * Every Todoist REST endpoint draws on one quota per account, so once it runs
+ * out most other commands fail too until it refills, and a retry only adds
+ * another failure. The time is rounded up to the minute, so it is never
+ * before the limit lifts.
+ */
+function rateLimitHint(seconds: number | undefined): string {
+    const advice = "Don't retry before then: most td commands share this limit"
+    if (seconds === undefined) {
+        return `Todoist is rate limiting this account for a few minutes. ${advice}`
+    }
+    const lifts = new Date(Math.ceil((Date.now() + seconds * 1000) / 60_000) * 60_000)
+    const clock = lifts.toISOString().slice(11, 16)
+    const wait =
+        seconds < 90
+            ? `${seconds} second${seconds === 1 ? '' : 's'}`
+            : `about ${Math.ceil(seconds / 60)} minutes`
+    return `Todoist is rate limiting this account for ${wait}, until ${clock} UTC. ${advice}`
+}
+
 /**
  * The API's message with its reason attached. A REST error's `responseData` is
  * the whole error body; a failed Sync command's is only that command's
@@ -444,7 +481,9 @@ async function toCliError(error: unknown, methodName?: string): Promise<Error> {
             )
         }
         if (status === 429) {
-            return new CliError('RATE_LIMITED', error.message, ['Wait a moment and retry'])
+            return new CliError('RATE_LIMITED', error.message, [
+                rateLimitHint(retryAfterSeconds(error)),
+            ])
         }
         return new CliError('API_ERROR', describeRequestError(error) || error.message)
     }

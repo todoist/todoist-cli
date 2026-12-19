@@ -119,6 +119,8 @@ Reminder commands that take an ID (\`reminder get/update/delete\`, \`reminder lo
 
 A workspace project you can open but haven't joined can be read by \`id:xxx\`, raw ID or URL (not by name) without joining it: \`task list --project\`, \`project view/browse/collaborators/progress/health/activity-stats\`, \`section list\`, \`comment list --project\`, \`completed --project\` and \`activity --project\`. \`task list --project\` can't combine it with filter flags (\`--priority\`, \`--label\`, \`--due\`, \`--filter\` and so on), since filter search only covers joined projects. Other commands on it need \`td project join\` first.
 
+A \`RATE_LIMITED\` error means Todoist is limiting the account, and its hint says for how long and until when (UTC). Most commands share that limit, so stop calling \`td\` until then instead of retrying or switching commands, and tell the user what is unfinished.
+
 ## Commands
 
 ### Daily Views
