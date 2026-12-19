@@ -1,5 +1,11 @@
 import { outputIds, resolveOutputMode } from '@todoist/cli-core'
-import { escapeFilterToken, isWorkspaceProject, type Task, type TodoistApi } from '@todoist/sdk'
+import {
+    escapeFilterToken,
+    type GetTasksByFilterArgs,
+    isWorkspaceProject,
+    type Task,
+    type TodoistApi,
+} from '@todoist/sdk'
 import chalk from 'chalk'
 import { getApi, type Project, type Section } from './api/core.js'
 import { CollaboratorCache, formatAssignee } from './collaborators.js'
@@ -82,6 +88,7 @@ export type TaskListOptions = PaginatedViewOptions & {
     filter?: string
     label?: string
     parent?: string
+    section?: string
     assignee?: string
     unassigned?: boolean
     workspace?: string
@@ -291,6 +298,28 @@ async function formatFlatTaskList({
     return blocks.join('\n\n')
 }
 
+type TaskScope = Pick<GetTasksByFilterArgs, 'projectId' | 'sectionId' | 'parentId'>
+
+/**
+ * The API ignores query parameters it doesn't know, so one that can't narrow a
+ * filter would return matches from every project. Fail instead of listing them.
+ */
+function assertWithinScope(tasks: Task[], { projectId, sectionId, parentId }: TaskScope): void {
+    const outside = tasks.some(
+        (task) =>
+            (projectId !== undefined && task.projectId !== projectId) ||
+            (sectionId !== undefined && task.sectionId !== sectionId) ||
+            (parentId !== undefined && task.parentId !== parentId),
+    )
+    if (outside) {
+        throw new CliError(
+            'FILTER_SCOPE_IGNORED',
+            'Todoist returned tasks outside --project, --section or --parent for this filter.',
+            ['List the tasks without filter flags and filter them yourself'],
+        )
+    }
+}
+
 /**
  * @param project - The project behind `projectId`, when the caller has already
  *   resolved it. It saves fetching the project again, and lets a workspace
@@ -327,20 +356,29 @@ export async function listTasksForProject(
         )
     }
 
+    const scope: TaskScope = {
+        ...(projectId ? { projectId } : {}),
+        ...(options.section ? { sectionId: options.section } : {}),
+        ...(options.parent ? { parentId: options.parent } : {}),
+    }
+
     if (filterQuery) {
         const result = await paginate(
-            (cursor, limit) =>
-                api.getTasksByFilter({
+            async (cursor, limit) => {
+                const page = await api.getTasksByFilter({
                     query: filterQuery,
+                    ...scope,
                     cursor: cursor ?? undefined,
                     limit,
-                }),
+                })
+                assertWithinScope(page.results, scope)
+                return page
+            },
             { limit: targetLimit, startCursor: options.cursor },
         )
         tasks = result.results
         nextCursor = result.nextCursor
     } else {
-        const scope = options.parent ? { parentId: options.parent } : projectId ? { projectId } : {}
         const result = await paginate(
             (cursor, limit) => api.getTasks({ ...scope, cursor: cursor ?? undefined, limit }),
             { limit: targetLimit, startCursor: options.cursor },
@@ -350,15 +388,6 @@ export async function listTasksForProject(
     }
 
     let filtered = tasks
-
-    // getTasksByFilter doesn't support parentId or projectId scoping,
-    // so apply client-side when using the filter query path
-    if (options.parent) {
-        filtered = filtered.filter((t) => t.parentId === options.parent)
-    }
-    if (projectId) {
-        filtered = filtered.filter((t) => t.projectId === projectId)
-    }
 
     // ID-based assignee filtering requires client-side filtering
     // (name/email-based assignee filtering is done server-side via filter query)

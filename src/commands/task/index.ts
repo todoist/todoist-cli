@@ -41,6 +41,7 @@ Examples:
         .description('List tasks')
         .option('--project <name>', 'Filter by project name or id:xxx')
         .option('--parent <ref>', 'Filter subtasks of a parent task')
+        .option('--section <ref>', 'Filter by section (name with --project, or id:xxx)')
         .option('--label <name>', 'Filter by label (comma-separated for multiple)')
         .addOption(
             withCaseInsensitiveChoices(
