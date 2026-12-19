@@ -16,6 +16,14 @@ import {
 import { LIMITS, paginate, parseLimit } from '../lib/pagination.js'
 import { fetchProjects, filterByWorkspaceOrPersonal } from '../lib/task-list.js'
 import { sortForDateView } from '../lib/task-sort.js'
+import { wholeNumberParser } from '../lib/whole-number.js'
+
+const parseDays = wholeNumberParser({
+    code: 'INVALID_DAYS',
+    name: 'number of days',
+    hint: 'Use a whole number of days, such as 7',
+    min: 1,
+})
 
 interface UpcomingOptions extends PaginatedViewOptions {
     anyAssignee?: boolean
@@ -28,12 +36,7 @@ export async function showUpcoming(
     options: UpcomingOptions,
 ): Promise<void> {
     const outputMode = resolveOutputMode(options)
-    const days = daysArg ? parseInt(daysArg, 10) : 7
-    if (Number.isNaN(days) || days < 1) {
-        console.error('Days must be a positive number')
-        process.exitCode = 1
-        return
-    }
+    const days = daysArg === undefined ? 7 : parseDays(daysArg)
 
     const api = await getApi()
 

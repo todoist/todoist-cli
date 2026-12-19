@@ -877,6 +877,15 @@ describe('comment list with attachments', () => {
         expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('...'))
     })
 
+    it('rejects --lines that is not a whole number', async () => {
+        const program = createProgram()
+
+        await expect(
+            program.parseAsync(['node', 'td', 'comment', 'list', 'id:task-1', '--lines', 'abc']),
+        ).rejects.toHaveProperty('code', 'INVALID_LINES')
+        expect(mockApi.getComments).not.toHaveBeenCalled()
+    })
+
     it('includes hasAttachment in JSON output', async () => {
         const program = createProgram()
         const consoleSpy = captureConsole()

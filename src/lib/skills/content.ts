@@ -22,6 +22,7 @@ export const SKILL_CONTENT = `# Todoist CLI (td)
 
 - Read and list commands commonly support \`--json\`, but other output and pagination flags vary by family. Many list commands support subsets of \`--ndjson\`, \`--ids-only\`, \`--full\`, \`--raw\`, \`--limit <n>\`, \`--all\`, \`--cursor <cursor>\`, or \`--show-urls\`; check \`td <command> --help\` for the exact surface.
 - \`--limit <n>\` takes a positive whole number. Anything else (\`0\`, \`-5\`, \`1.5\`, \`abc\`) fails with \`INVALID_LIMIT\` before any request is made; \`td hc search --limit\` allows 1 to 25 and reports \`INVALID_OPTIONS\`.
+- Other flags that take a count or a position (\`td upcoming <days>\`, \`--offset\`, \`--lines\`, \`--weeks\`, \`--order\`, \`--position\`, \`--radius\`, \`td stats goals\`, \`--auto-reminder\`) also take plain digits only: \`1.5\`, \`5x\` or \`1e2\` fails with that flag's \`INVALID_*\` code, which names the value, before any request is made.
 - When supported, \`--ids-only\` prints one stable result ID per line with no empty-state text. Any incomplete-page notice goes to stderr, so stdout remains pipeable. It is mutually exclusive with \`--json\` and \`--ndjson\`. Check \`td <command> --help\` for support and the type of ID returned.
 - Create and update commands commonly support \`--json\` to return the created or updated entity.
 - Check \`td <command> --help\` for \`--dry-run\` before previewing a mutation. Unsupported commands reject the flag without sending a write.

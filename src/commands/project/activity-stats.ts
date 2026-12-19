@@ -1,27 +1,17 @@
 import type { GetProjectActivityStatsArgs } from '@todoist/sdk'
 import chalk from 'chalk'
 import { getApi } from '../../lib/api/core.js'
-import { CliError } from '../../lib/errors.js'
 import { resolveProjectRef } from '../../lib/refs.js'
 
 export async function showProjectActivityStats(
     ref: string,
-    options: { json?: boolean; weeks?: string; includeWeekly?: boolean },
+    options: { json?: boolean; weeks?: number; includeWeekly?: boolean },
 ): Promise<void> {
     const api = await getApi()
     const project = await resolveProjectRef(api, ref, { includeUnjoined: true })
 
     const args: GetProjectActivityStatsArgs = {}
-    if (options.weeks) {
-        const weeks = parseInt(options.weeks, 10)
-        if (isNaN(weeks) || weeks < 1 || weeks > 12) {
-            throw new CliError(
-                'INVALID_WEEKS',
-                'The --weeks value must be a number between 1 and 12.',
-            )
-        }
-        args.weeks = weeks
-    }
+    if (options.weeks !== undefined) args.weeks = options.weeks
     if (options.includeWeekly) args.includeWeeklyCounts = true
 
     const stats = await api.getProjectActivityStats(project.id, args)
