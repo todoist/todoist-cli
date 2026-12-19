@@ -288,6 +288,7 @@ describe('completed command', () => {
     it.each([
         ['2026-08-07', '2026-08-06'],
         ['2026-08-07T09:00', '2026-08-07T09:00'],
+        ['2026-08-07T09:00', '2026-08-07'],
     ])('rejects --since %s --until %s, which is not later', async (since, until) => {
         await expect(
             createProgram().parseAsync([
@@ -322,19 +323,22 @@ describe('completed command', () => {
         })
     })
 
-    it('searches all of a day given as both --since and --until', async () => {
+    it.each([
+        ['2026-08-07', '2026-08-07', '2026-08-08'],
+        ['2026-08-07', '2026-08-07T09:00', '2026-08-07T09:00:00'],
+    ])('reads --since %s --until %s as ending at %s', async (since, untilFlag, until) => {
         await createProgram().parseAsync([
             'node',
             'td',
             'completed',
             '--since',
-            '2026-08-07',
+            since,
             '--until',
-            '2026-08-07',
+            untilFlag,
         ])
 
         expect(mockApi.getCompletedTasksByCompletionDate).toHaveBeenCalledWith(
-            expect.objectContaining({ since: '2026-08-07', until: '2026-08-08' }),
+            expect.objectContaining({ since, until }),
         )
     })
 
