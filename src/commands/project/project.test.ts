@@ -2657,21 +2657,19 @@ describe('project health on a personal project', () => {
         })
     })
 
+    const HEALTH_PLAN = 'Project health needs a workspace project on a Business plan'
+
     it.each([
-        [
-            'health',
-            [
-                'For its progress, run: td project progress id:proj-personal (needs Pro, not Pro Legacy)',
-            ],
-        ],
-        ['analyze-health', undefined],
-    ])('td project %s refuses it without calling the API', async (command, hints) => {
+        [['health'], [HEALTH_PLAN, 'For its progress, run: td project progress id:proj-personal']],
+        [['analyze-health'], [HEALTH_PLAN]],
+        [['analyze-health', '--dry-run'], [HEALTH_PLAN]],
+    ])('td project %j refuses it without calling the API', async ([command, ...flags], hints) => {
         await expect(
-            createProgram().parseAsync(['node', 'td', 'project', command, 'Personal']),
+            createProgram().parseAsync(['node', 'td', 'project', command, 'Personal', ...flags]),
         ).rejects.toMatchObject({
             code: 'INSIGHTS_UNAVAILABLE',
             message:
-                'Project health only covers workspace projects on a Business plan, and "Personal" is a personal project.',
+                'Project health only covers workspace projects, and "Personal" is a personal project.',
             hints,
         })
         expect(mockApi.getProjectHealth).not.toHaveBeenCalled()

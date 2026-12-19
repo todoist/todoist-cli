@@ -15,6 +15,11 @@ import { buildReloginCommand } from '../auth-flags.js'
 import { getAuthMetadata, resolveActiveUser } from '../auth.js'
 import { moveInstantToDay } from '../dates.js'
 import { CliError, SyncCommandError } from '../errors.js'
+import {
+    PROJECT_HEALTH_PLAN,
+    PROJECT_INSIGHTS_PLAN,
+    personalProjectHealthError,
+} from '../insights.js'
 import { type AdditionalScopeFlag, oauthScopeFor } from '../oauth-scopes.js'
 import { ensureWriteAllowed, isMutatingApiMethod, isMutatingSyncPayload } from '../permissions.js'
 import { getProgressTracker } from '../progress.js'
@@ -287,10 +292,6 @@ const FILTER_QUERY_HINTS = [
 const PREMIUM_HINT =
     'This needs a paid Todoist plan. Upgrade, or leave out the option that needs it.'
 
-const PROJECT_HEALTH_PLAN = 'Project health needs a workspace project on a Business plan'
-const PROJECT_INSIGHTS_PLAN =
-    'Project insights need Pro (not Pro Legacy) for a personal project, or Business for a workspace project'
-
 /** What each insights method needs, by SDK method name. */
 const INSIGHTS_PLAN_HINTS: Record<string, string> = {
     getProjectHealth: PROJECT_HEALTH_PLAN,
@@ -316,11 +317,7 @@ function explainInsightsRefusal(
     const tag = getErrorTag(error)
     const message = describeRequestError(error)
     if (status === 400 && /only available for workspace projects/i.test(message)) {
-        return new CliError(
-            'INSIGHTS_UNAVAILABLE',
-            'Project health only covers workspace projects, and this is a personal project.',
-            [planHint],
-        )
+        return personalProjectHealthError()
     }
     if (
         status === 403 &&

@@ -8,9 +8,7 @@ import { assertHealthProject } from './helpers.js'
 export async function showProjectHealth(ref: string, options: { json?: boolean }): Promise<void> {
     const api = await getApi()
     const project = await resolveProjectRef(api, ref, { includeUnjoined: true })
-    assertHealthProject(project, [
-        `For its progress, run: td project progress id:${project.id} (needs Pro, not Pro Legacy)`,
-    ])
+    assertHealthProject(project, [`For its progress, run: td project progress id:${project.id}`])
     const health = await api.getProjectHealth(project.id)
 
     if (options.json) {

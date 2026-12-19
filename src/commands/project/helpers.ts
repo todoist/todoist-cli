@@ -9,6 +9,7 @@ import {
 } from '@todoist/sdk'
 import type { Project } from '../../lib/api/core.js'
 import { CliError } from '../../lib/errors.js'
+import { personalProjectHealthError } from '../../lib/insights.js'
 import { paginate } from '../../lib/pagination.js'
 import { extractId, isIdRef, resolveProjectRef } from '../../lib/refs.js'
 
@@ -118,9 +119,5 @@ export function resolvePersonalFromList(projects: PersonalProject[], ref: string
  */
 export function assertHealthProject(project: Project, hints?: string[]): void {
     if (isWorkspaceProject(project)) return
-    throw new CliError(
-        'INSIGHTS_UNAVAILABLE',
-        `Project health only covers workspace projects on a Business plan, and "${project.name}" is a personal project.`,
-        hints,
-    )
+    throw personalProjectHealthError(project.name, hints)
 }
