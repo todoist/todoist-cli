@@ -6,7 +6,9 @@ import {
     addDays,
     type DateTimeFlag,
     formatDateInTimezone,
+    isFixedInstant,
     parseDateTimeOption,
+    startOfDayInTimezone,
 } from '../../lib/dates.js'
 import { CliError } from '../../lib/errors.js'
 import type { PaginatedViewOptions } from '../../lib/options.js'
@@ -43,10 +45,20 @@ function formatBound(bound: DateTimeFlag): string {
     return `${bound.date}${bound.time ?? ''}`
 }
 
-/** A bound as an instant, reading a day or a time without an offset as UTC: close enough to measure a range. */
-function approximateInstant(bound: DateTimeFlag): number {
-    const time = bound.time ?? 'T00:00:00'
-    return Date.parse(`${bound.date}${/(?:Z|[+-]\d{2}:\d{2})$/.test(time) ? time : `${time}Z`}`)
+function isFixedBound(bound: DateTimeFlag): boolean {
+    return Boolean(bound.time) && isFixedInstant(formatBound(bound))
+}
+
+/**
+ * A bound as an instant. A day, or a time without an offset, is on the account's clock: read in
+ * `timezone` when given, or else as UTC, which measures the range between two such bounds.
+ */
+function boundInstant(bound: DateTimeFlag, timezone: string | undefined): number {
+    if (isFixedBound(bound)) return Date.parse(formatBound(bound))
+    const clockAsUtc = Date.parse(`${bound.date}${bound.time ?? 'T00:00:00'}Z`)
+    if (!timezone) return clockAsUtc
+    const sinceMidnight = clockAsUtc - Date.parse(`${bound.date}T00:00:00Z`)
+    return startOfDayInTimezone(bound.date, timezone).getTime() + sinceMidnight
 }
 
 /**
@@ -54,7 +66,10 @@ function approximateInstant(bound: DateTimeFlag): number {
  * `--until` is exclusive, so an end-of-day timestamp such as `T23:59:59Z` ends at the start of
  * the next day. A range longer than the API allows keeps its most recent part.
  */
-function readCompletionDateRange(sinceFlag: string, untilFlag: string): CompletionRange {
+async function readCompletionDateRange(
+    sinceFlag: string,
+    untilFlag: string,
+): Promise<CompletionRange> {
     const sinceBound = parseDateTimeOption(sinceFlag, '--since')
     const untilFlagBound = parseDateTimeOption(untilFlag, '--until')
     const untilBound = untilFlagBound.endOfDay
@@ -62,7 +77,13 @@ function readCompletionDateRange(sinceFlag: string, untilFlag: string): Completi
         : untilFlagBound
     const since = formatBound(sinceBound)
     const until = formatBound(untilBound)
-    const rangeDays = (approximateInstant(untilBound) - approximateInstant(sinceBound)) / DAY_IN_MS
+    // Comparing a time with an offset to one on the account's clock needs the account's zone.
+    const timezone =
+        isFixedBound(sinceBound) === isFixedBound(untilBound)
+            ? undefined
+            : await getAccountTimezone()
+    const rangeDays =
+        (boundInstant(untilBound, timezone) - boundInstant(sinceBound, timezone)) / DAY_IN_MS
 
     if (rangeDays <= 0) {
         throw new CliError('INVALID_DATE_RANGE', '--until must be later than --since', [
@@ -103,7 +124,10 @@ export async function listCompleted(options: CompletedListOptions): Promise<void
             : formatDateInTimezone(new Date(), await getAccountTimezone())
     const range = isSearch
         ? undefined
-        : readCompletionDateRange(options.since ?? today!, options.until ?? addDays(today!, 1))
+        : await readCompletionDateRange(
+              options.since ?? today!,
+              options.until ?? addDays(today!, 1),
+          )
 
     const api = await getApi()
 

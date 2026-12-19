@@ -183,6 +183,28 @@ describe('completed command', () => {
         },
     )
 
+    it("orders a time with an offset against one on the account's clock", async () => {
+        vi.mocked(getAccountTimezone).mockResolvedValueOnce('Asia/Tokyo')
+
+        // 09:30 in Tokyo is 00:30 UTC, eight hours before the end.
+        await createProgram().parseAsync([
+            'node',
+            'td',
+            'completed',
+            '--since',
+            '2026-12-10T09:30',
+            '--until',
+            '2026-12-10T08:30:00Z',
+        ])
+
+        expect(mockApi.getCompletedTasksByCompletionDate).toHaveBeenCalledWith(
+            expect.objectContaining({
+                since: '2026-12-10T09:30:00',
+                until: '2026-12-10T08:30:00Z',
+            }),
+        )
+    })
+
     it('sends a date-time as the moment it names', async () => {
         await createProgram().parseAsync([
             'node',

@@ -141,11 +141,11 @@ export type DateTimeFlag = DateFlag & {
  * not at the start or end of its day, which is kept as a moment. Throws `INVALID_DATE` otherwise.
  */
 export function parseDateTimeOption(value: string, option: '--since' | '--until'): DateTimeFlag {
+    if (DATE_PATTERN.test(value) || PADDED_DATE_PATTERN.test(value)) {
+        return parseDateOption(value, option)
+    }
     const match = DATE_TIME_PATTERN.exec(value)
-    if (!match || PADDED_DATE_PATTERN.test(value)) {
-        if (DATE_PATTERN.test(value) || PADDED_DATE_PATTERN.test(value)) {
-            return parseDateOption(value, option)
-        }
+    if (!match) {
         throw new CliError('INVALID_DATE', `Invalid ${option} date: "${value}"`, [
             `Use YYYY-MM-DD or an ISO 8601 date-time, for example: ${option} 2026-08-07 or ${option} 2026-08-07T09:30:00Z`,
         ])
