@@ -1,3 +1,9 @@
+## [7.10.4](https://github.com/todoist/todoist-cli/compare/v7.10.3...v7.10.4) (2026-12-19)
+
+### Bug Fixes
+
+* **deps:** update dependency @todoist/sdk to v25.1.1 ([#763](https://github.com/todoist/todoist-cli/issues/763)) ([7e595a9](https://github.com/todoist/todoist-cli/commit/7e595a92d17da6cd8a623c8dde37f29a26e525d2))
+
 ## [7.10.3](https://github.com/todoist/todoist-cli/compare/v7.10.2...v7.10.3) (2026-12-15)
 
 ### Bug Fixes
