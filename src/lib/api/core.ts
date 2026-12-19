@@ -347,7 +347,11 @@ function retryAfterSeconds(error: TodoistRequestError): number | undefined {
         error_extra?: { retry_after?: unknown }
         retry_after?: unknown
     }
-    const seconds = Number(extra?.retry_after ?? topLevel)
+    const value = extra?.retry_after ?? topLevel
+    const seconds =
+        typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')
+            ? Number(value)
+            : Number.NaN
     return Number.isFinite(seconds) && seconds >= 0 && seconds <= MAX_RATE_LIMIT_SECONDS
         ? Math.max(1, Math.ceil(seconds))
         : undefined
@@ -365,12 +369,14 @@ function rateLimitHint(seconds: number | undefined): string {
         return `Todoist is rate limiting this account for a few minutes. ${advice}`
     }
     const lifts = new Date(Math.ceil((Date.now() + seconds * 1000) / 60_000) * 60_000)
-    const clock = lifts.toISOString().slice(11, 16)
+    const liftsDay = lifts.toISOString().slice(0, 10)
+    const onDay = liftsDay === new Date().toISOString().slice(0, 10) ? '' : ` on ${liftsDay}`
+    const clock = `${lifts.toISOString().slice(11, 16)} UTC${onDay}`
     const wait =
         seconds < 90
             ? `${seconds} second${seconds === 1 ? '' : 's'}`
             : `about ${Math.ceil(seconds / 60)} minutes`
-    return `Todoist is rate limiting this account for ${wait}, until ${clock} UTC. ${advice}`
+    return `Todoist is rate limiting this account for ${wait}, until ${clock}. ${advice}`
 }
 
 /**

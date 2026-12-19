@@ -494,7 +494,19 @@ describe('wrapApiError → RATE_LIMITED', () => {
             { error_extra: { retry_after: 30 } },
             'Todoist is rate limiting this account for 30 seconds, until 15:26 UTC',
         ],
+        [
+            { retry_after: 1280 },
+            'Todoist is rate limiting this account for about 22 minutes, until 15:47 UTC',
+        ],
+        [
+            { error_extra: { retry_after: 32_400 } },
+            'Todoist is rate limiting this account for about 540 minutes, until 00:25 UTC on 2026-12-19',
+        ],
         [{ error_extra: {} }, 'Todoist is rate limiting this account for a few minutes'],
+        [
+            { error_extra: { retry_after: '' } },
+            'Todoist is rate limiting this account for a few minutes',
+        ],
         [
             { error_extra: { retry_after: 200_000 } },
             'Todoist is rate limiting this account for a few minutes',
