@@ -17,6 +17,7 @@ import {
 import { fetchWorkspaces } from '../../lib/api/workspaces.js'
 import { CollaboratorCache, formatAssignee } from '../../lib/collaborators.js'
 import { CliError } from '../../lib/errors.js'
+import { splitFilterQueries } from '../../lib/filter-query.js'
 import { getLogger } from '../../lib/logger.js'
 import type { PaginatedViewOptions } from '../../lib/options.js'
 import {
@@ -60,34 +61,6 @@ interface FilterSection {
 }
 
 const FILTER_SECTION_CONCURRENCY = 6
-
-/**
- * Split Todoist's multi-list filter syntax without reimplementing its query parser.
- * Todoist defines each unescaped comma as a list separator and uses backslashes
- * to escape special characters. Preserve those escapes for the API subqueries.
- */
-export function splitFilterQueries(query: string): string[] {
-    const sections: string[] = []
-    let current = ''
-    let escaped = false
-
-    for (const character of query) {
-        if (character === ',' && !escaped) {
-            const section = current.trim()
-            if (section) sections.push(section)
-            current = ''
-            continue
-        }
-
-        current += character
-        escaped = character === '\\' ? !escaped : false
-    }
-
-    const section = current.trim()
-    if (section) sections.push(section)
-
-    return sections.length > 0 ? sections : [query]
-}
 
 function formatFilterSectionsJson(
     sections: FilterSection[],
@@ -249,35 +222,22 @@ export async function showFilter(nameOrId: string, options: FilterViewOptions): 
         )
     }
 
-    let sections: FilterSection[]
     const fetchLimit = sort.field === 'none' ? targetLimit : Number.MAX_SAFE_INTEGER
 
-    try {
-        // Section cursors are independent; pages within one section remain serial.
-        // Any section failure rejects the view so partial output never looks complete.
-        sections = await mapFilterSections(queries, async (query) => {
-            const result = await paginate(
-                (cursor, limit) =>
-                    api.getTasksByFilter({
-                        query,
-                        cursor: cursor ?? undefined,
-                        limit,
-                    }),
-                { limit: fetchLimit, startCursor: options.cursor },
-            )
-            return { query, ...result }
-        })
-    } catch (err) {
-        const message = err instanceof Error ? err.message : String(err)
-        if (message.includes('400')) {
-            throw new CliError(
-                'INVALID_FILTER_QUERY',
-                `Filter query "${filter.query}" is invalid.`,
-                ['Check the Todoist filter syntax'],
-            )
-        }
-        throw err
-    }
+    // Section cursors are independent; pages within one section remain serial.
+    // Any section failure rejects the view so partial output never looks complete.
+    let sections: FilterSection[] = await mapFilterSections(queries, async (query) => {
+        const result = await paginate(
+            (cursor, limit) =>
+                api.getTasksByFilter({
+                    query,
+                    cursor: cursor ?? undefined,
+                    limit,
+                }),
+            { limit: fetchLimit, startCursor: options.cursor },
+        )
+        return { query, ...result }
+    })
 
     // Do not deduplicate: Todoist can intentionally show one task in multiple lists.
     const tasks = sections.flatMap((section) => section.results)

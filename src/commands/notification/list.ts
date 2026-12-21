@@ -16,7 +16,7 @@ type ListOptions = PaginatedViewOptions & {
     type?: string
     unread?: boolean
     read?: boolean
-    offset?: string
+    offset?: number
 }
 
 export async function listNotifications(options: ListOptions): Promise<void> {
@@ -42,7 +42,7 @@ export async function listNotifications(options: ListOptions): Promise<void> {
     }
 
     const totalCount = notifications.length
-    const offset = options.offset ? parseInt(options.offset, 10) : 0
+    const offset = options.offset ?? 0
     const limit = options.limit ?? 10
     const hasMore = totalCount > offset + limit
     notifications = notifications.slice(offset, offset + limit)

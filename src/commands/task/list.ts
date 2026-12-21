@@ -1,6 +1,6 @@
 import { getApi } from '../../lib/api/core.js'
 import type { Project } from '../../lib/api/core.js'
-import { resolveProjectRef, resolveTaskRef } from '../../lib/refs.js'
+import { resolveProjectRef, resolveSectionRef, resolveTaskRef } from '../../lib/refs.js'
 import { listTasksForProject, type TaskListOptions } from '../../lib/task-list.js'
 
 export type ListOptions = TaskListOptions & { project?: string }
@@ -21,5 +21,16 @@ export async function listTasks(options: ListOptions): Promise<void> {
         if (!projectId) projectId = parentTask.projectId
     }
 
-    await listTasksForProject(projectId, { ...options, parent: parentId }, project)
+    let sectionId: string | undefined
+    if (options.section) {
+        const section = await resolveSectionRef(api, options.section, projectId)
+        sectionId = section.id
+        if (!projectId) projectId = section.projectId
+    }
+
+    await listTasksForProject(
+        projectId,
+        { ...options, parent: parentId, section: sectionId },
+        project,
+    )
 }

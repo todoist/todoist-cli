@@ -23,6 +23,7 @@ export {
     TIME_FORMAT_CHOICES,
 } from './helpers.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
+import { wholeNumberParser } from '../../lib/whole-number.js'
 
 export function registerSettingsCommand(program: Command): void {
     const settings = program.command('settings').description('Manage user settings')
@@ -61,7 +62,15 @@ export function registerSettingsCommand(program: Command): void {
                 THEME_CHOICES,
             ),
         )
-        .option('--auto-reminder <min>', 'Default reminder minutes (0 to disable)')
+        .option(
+            '--auto-reminder <min>',
+            'Default reminder minutes (0 to disable)',
+            wholeNumberParser({
+                code: 'INVALID_AUTO_REMINDER',
+                name: 'auto reminder',
+                hint: 'Use a whole number of minutes, such as 60 for an hour',
+            }),
+        )
         .addOption(
             withCaseInsensitiveChoices(
                 new Option('--next-week <day>', '"Next week" day: monday, tuesday, etc.'),

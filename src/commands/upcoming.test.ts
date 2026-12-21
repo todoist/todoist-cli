@@ -533,13 +533,13 @@ describe('upcoming command', () => {
         })
     })
 
-    it('rejects invalid days argument', async () => {
+    it.each(['invalid', '2.5'])('rejects %j days before fetching any tasks', async (days) => {
         const program = createProgram()
-        const errorSpy = captureConsole('error')
 
-        await program.parseAsync(['node', 'td', 'upcoming', 'invalid'])
-
-        expect(errorSpy).toHaveBeenCalledWith('Days must be a positive number')
+        await expect(program.parseAsync(['node', 'td', 'upcoming', days])).rejects.toMatchObject({
+            code: 'INVALID_DAYS',
+        })
+        expect(mockApi.getTasksByFilter).not.toHaveBeenCalled()
     })
 
     it('uses server-side assignee scoping by default', async () => {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../auth.js', async (importOriginal) => {
     const actual = await importOriginal<typeof import('../auth.js')>()
@@ -371,5 +371,157 @@ describe('wrapApiError → Sync API failures', () => {
 
         expect(wrapped).toBeInstanceOf(CliError)
         expect(wrapped).not.toBeInstanceOf(SyncCommandError)
+    })
+})
+
+describe('wrapApiError → INVALID_FILTER_QUERY', () => {
+    it('explains how to fix a filter query Todoist cannot parse', async () => {
+        const wrapped = (await wrapApiError(
+            new TodoistRequestError('HTTP 400: Bad Request', 400, {
+                error: 'Invalid search query',
+                error_code: 55,
+                error_tag: 'INVALID_SEARCH_QUERY',
+            }),
+        )) as CliError
+
+        expect(wrapped.code).toBe('INVALID_FILTER_QUERY')
+        expect(wrapped.message).toBe('Invalid search query')
+        expect(wrapped.hints).toEqual([
+            'Join conditions with & (and), | (or) and ! (not), never the words AND, OR or NOT, and close every parenthesis',
+            'Name a project with # and a label with @, as in "#Inbox" or "@urgent"',
+            'Filters find active tasks only: use td completed list for finished ones',
+        ])
+    })
+})
+
+describe('wrapApiError → project insights refusals', () => {
+    const PRO_OR_BUSINESS =
+        'Project insights need Pro (not Pro Legacy) for a personal project, or Business for a workspace project'
+
+    it.each([
+        {
+            method: 'getProjectHealth',
+            status: 400,
+            body: {
+                error: 'Project Health is only available for workspace projects',
+                error_tag: 'BAD_REQUEST',
+            },
+            code: 'INSIGHTS_UNAVAILABLE',
+            message:
+                'Project health only covers workspace projects, and this is a personal project.',
+            hints: ['Project health needs a workspace project on a Business plan'],
+        },
+        {
+            method: 'getProjectActivityStats',
+            status: 403,
+            body: {
+                error: 'Project insights are not available on your current plan',
+                error_tag: 'FORBIDDEN',
+            },
+            code: 'PREMIUM_REQUIRED',
+            message: 'Project insights are not available on your current plan',
+            hints: [PRO_OR_BUSINESS],
+        },
+        {
+            method: 'analyzeProjectHealth',
+            status: 403,
+            body: {
+                error: 'Project insights are not available on your current plan',
+                error_tag: 'FORBIDDEN',
+            },
+            code: 'PREMIUM_REQUIRED',
+            message: 'Project insights are not available on your current plan',
+            hints: ['Project health needs a workspace project on a Business plan'],
+        },
+        {
+            method: 'getWorkspaceInsights',
+            status: 403,
+            body: {
+                error: 'Project insights are not available on your current plan',
+                error_tag: 'FORBIDDEN',
+            },
+            code: 'PREMIUM_REQUIRED',
+            message: 'Project insights are not available on your current plan',
+            hints: ['Workspace insights need a Business plan'],
+        },
+        {
+            method: 'getProjectProgress',
+            status: 403,
+            body: {
+                error: 'Project insights not enabled',
+                error_tag: 'PROJECT_INSIGHTS_NOT_ENABLED',
+            },
+            code: 'INSIGHTS_UNAVAILABLE',
+            message: 'Project insights are turned off for this project.',
+            hints: ["Turn them on in the project's settings in Todoist, then try again"],
+        },
+        {
+            method: 'getProjectHealth',
+            status: 403,
+            body: { error: 'Feature disabled', error_tag: 'FORBIDDEN' },
+            code: 'AUTH_ERROR',
+            message: 'HTTP 403: Forbidden',
+            hints: ['Check your API token: td auth status'],
+        },
+    ])('maps $method HTTP $status $body.error to $code', async (row) => {
+        const wrapped = (await wrapApiError(
+            new TodoistRequestError(`HTTP ${row.status}: Forbidden`, row.status, row.body),
+            row.method,
+        )) as CliError
+
+        expect(wrapped.code).toBe(row.code)
+        expect(wrapped.message).toBe(row.message)
+        expect(wrapped.hints).toEqual(row.hints)
+    })
+})
+
+describe('wrapApiError → RATE_LIMITED', () => {
+    beforeEach(() => {
+        vi.useFakeTimers()
+        vi.setSystemTime(new Date('2026-12-18T15:25:00Z'))
+    })
+
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
+    it.each([
+        [
+            { error_extra: { retry_after: 1280 } },
+            'Todoist is rate limiting this account for about 22 minutes, until 15:47 UTC',
+        ],
+        [
+            { error_extra: { retry_after: 30 } },
+            'Todoist is rate limiting this account for 30 seconds, until 15:26 UTC',
+        ],
+        [
+            { retry_after: 1280 },
+            'Todoist is rate limiting this account for about 22 minutes, until 15:47 UTC',
+        ],
+        [
+            { error_extra: { retry_after: 32_400 } },
+            'Todoist is rate limiting this account for about 540 minutes, until 00:25 UTC on 2026-12-19',
+        ],
+        [{ error_extra: {} }, 'Todoist is rate limiting this account for a few minutes'],
+        [
+            { error_extra: { retry_after: '' } },
+            'Todoist is rate limiting this account for a few minutes',
+        ],
+        [
+            { error_extra: { retry_after: 200_000 } },
+            'Todoist is rate limiting this account for a few minutes',
+        ],
+    ])('says how long the limit lasts for %j', async (body, wait) => {
+        const wrapped = (await wrapApiError(
+            new TodoistRequestError('HTTP 429: Too Many Requests', 429, {
+                error: 'Too many requests',
+                ...body,
+            }),
+        )) as CliError
+
+        expect(wrapped.code).toBe('RATE_LIMITED')
+        expect(wrapped.hints).toEqual([
+            `${wait}. Don't retry before then: most td commands share this limit`,
+        ])
     })
 })

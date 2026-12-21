@@ -7,7 +7,13 @@ import {
 } from '@todoist/sdk'
 import chalk from 'chalk'
 import { Command, Option } from 'commander'
-import { getAccountTimezone, getApi, getCurrentUserId, type Project } from '../lib/api/core.js'
+import {
+    getAccountTimezone,
+    getApi,
+    getCurrentUserId,
+    type Project,
+    wrapApiError,
+} from '../lib/api/core.js'
 import { withCaseInsensitiveChoices } from '../lib/completion.js'
 import { CURSOR_DESCRIPTION } from '../lib/constants.js'
 import {
@@ -139,15 +145,28 @@ function toApiInstant(instant: Date): string {
     return instant.toISOString().replace(/\.\d{3}Z$/, 'Z')
 }
 
-/** Checks `--since` and `--until` are dates, in order, before any request is made. */
-function checkDateFlags(since: string | undefined, until: string | undefined): void {
-    if (since) parseDateOption(since, '--since')
-    if (until) parseDateOption(until, '--until')
+/** Todoist's refusal of a range that starts before the oldest activity the plan keeps. */
+function isHistoryLimitRefusal(error: unknown): error is CliError {
+    return (
+        error instanceof CliError &&
+        error.code === 'PREMIUM_REQUIRED' &&
+        /older than the plan's history limit/i.test(error.message)
+    )
+}
+
+/** Reads `--since` and `--until` as days, in order, before any request is made. */
+function readDateFlags(
+    sinceFlag: string | undefined,
+    untilFlag: string | undefined,
+): { since?: string; until?: string } {
+    const since = sinceFlag ? parseDateOption(sinceFlag, '--since').date : undefined
+    const until = untilFlag ? parseDateOption(untilFlag, '--until').date : undefined
     if (since && until && until < since) {
         throw new CliError('INVALID_DATE_RANGE', '--until must not be before --since', [
             `Received --since ${since} --until ${until}`,
         ])
     }
+    return { since, until }
 }
 
 /**
@@ -201,10 +220,10 @@ export function registerActivityCommand(program: Command): void {
         .action(async (options: ActivityOptions) => {
             const outputMode = resolveOutputMode(options)
 
-            checkDateFlags(options.since, options.until)
+            const { since, until } = readDateFlags(options.since, options.until)
             // Days are the account's, so look its time zone up alongside the other lookups.
             // It never rejects: a failed lookup falls back to the machine's zone.
-            let timezone = options.since || options.until ? getAccountTimezone() : undefined
+            let timezone = since || until ? getAccountTimezone() : undefined
 
             const api = await getApi()
 
@@ -224,29 +243,62 @@ export function registerActivityCommand(program: Command): void {
                 }
             }
 
-            const { dateFrom, dateTo } = dateRangeIn(options.since, options.until, await timezone)
+            const { dateFrom, dateTo } = dateRangeIn(since, until, await timezone)
 
             const targetLimit = options.limit ?? ACTIVITY_LIMIT
 
+            const objectEventTypes: ActivityObjectEventType | undefined =
+                options.type || options.event
+                    ? (`${options.type ?? ''}:${options.event ?? ''}` as ActivityObjectEventType)
+                    : undefined
+            // Once the plan's history limit has cut `--since` off, later pages leave it out too:
+            // their cursors belong to the search without it.
+            let searchFrom = dateFrom
             const { results: events, nextCursor } = await paginate(
                 async (cursor, limit) => {
-                    const objectEventTypes: ActivityObjectEventType | undefined =
-                        options.type || options.event
-                            ? (`${options.type ?? ''}:${options.event ?? ''}` as ActivityObjectEventType)
-                            : undefined
-                    const resp = await api.getActivityLogs({
-                        dateFrom,
-                        dateTo,
-                        objectEventTypes,
-                        parentProjectId: projectId,
-                        initiatorId,
-                        cursor: cursor ?? undefined,
-                        limit,
-                    })
+                    const fetchPage = (from: string | undefined) =>
+                        api.getActivityLogs({
+                            dateFrom: from,
+                            dateTo,
+                            objectEventTypes,
+                            parentProjectId: projectId,
+                            initiatorId,
+                            cursor: cursor ?? undefined,
+                            limit,
+                        })
+                    let resp: Awaited<ReturnType<typeof fetchPage>>
+                    try {
+                        resp = await fetchPage(searchFrom)
+                    } catch (error) {
+                        // getActivityLogs isn't wrapped by getApi, so read Todoist's refusal here.
+                        const refusal = await wrapApiError(error, 'getActivityLogs')
+                        if (!searchFrom || !isHistoryLimitRefusal(refusal)) throw refusal
+                        searchFrom = undefined
+                        try {
+                            resp = await fetchPage(undefined)
+                        } catch (retryError) {
+                            const retryRefusal = await wrapApiError(retryError, 'getActivityLogs')
+                            if (!isHistoryLimitRefusal(retryRefusal)) throw retryRefusal
+                            throw new CliError(
+                                retryRefusal.code,
+                                retryRefusal.message,
+                                [
+                                    "All of this range is older than the activity your plan keeps, so retrying won't help. Leave out --until to list the newest activity it keeps; older activity needs a plan upgrade",
+                                ],
+                                retryRefusal.type,
+                            )
+                        }
+                    }
                     return { results: resp.results, nextCursor: resp.nextCursor }
                 },
                 { limit: targetLimit, startCursor: options.cursor },
             )
+
+            if (dateFrom && !searchFrom) {
+                console.error(
+                    "Your plan doesn't keep activity from as far back as --since, so this lists only the activity it keeps. Older activity needs a plan upgrade.",
+                )
+            }
 
             if (outputMode === 'json') {
                 console.log(

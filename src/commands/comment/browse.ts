@@ -1,13 +1,13 @@
 import { getApi } from '../../lib/api/core.js'
 import { openInBrowser } from '../../lib/browser.js'
 import { CliError } from '../../lib/errors.js'
-import { lenientIdRef } from '../../lib/refs.js'
+import { lenientIdRef, withIdKindHint } from '../../lib/refs.js'
 import { commentUrl, projectCommentUrl } from '../../lib/urls.js'
 
 export async function browseComment(commentId: string): Promise<void> {
     const api = await getApi()
     const id = lenientIdRef(commentId, 'comment')
-    const comment = await api.getComment(id)
+    const comment = await withIdKindHint(api, id, 'comment', () => api.getComment(id))
 
     const url = comment.taskId
         ? commentUrl(comment.taskId, comment.id)

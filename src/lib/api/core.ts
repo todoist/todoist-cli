@@ -15,6 +15,11 @@ import { buildReloginCommand } from '../auth-flags.js'
 import { getAuthMetadata, resolveActiveUser } from '../auth.js'
 import { moveInstantToDay } from '../dates.js'
 import { CliError, SyncCommandError } from '../errors.js'
+import {
+    PROJECT_HEALTH_PLAN,
+    PROJECT_INSIGHTS_PLAN,
+    personalProjectHealthError,
+} from '../insights.js'
 import { type AdditionalScopeFlag, oauthScopeFor } from '../oauth-scopes.js'
 import { ensureWriteAllowed, isMutatingApiMethod, isMutatingSyncPayload } from '../permissions.js'
 import { getProgressTracker } from '../progress.js'
@@ -278,8 +283,101 @@ const METHOD_REQUIRED_FLAG: Record<string, AdditionalScopeFlag> = {
 const STANDARD_REMEDIATION =
     'Re-authenticate with `td auth login` (or `td auth login --read-only`) to refresh your token with the standard scopes.'
 
+const FILTER_QUERY_HINTS = [
+    'Join conditions with & (and), | (or) and ! (not), never the words AND, OR or NOT, and close every parenthesis',
+    'Name a project with # and a label with @, as in "#Inbox" or "@urgent"',
+    'Filters find active tasks only: use td completed list for finished ones',
+]
+
 const PREMIUM_HINT =
     'This needs a paid Todoist plan. Upgrade, or leave out the option that needs it.'
+
+/** What each insights method needs, by SDK method name. */
+const INSIGHTS_PLAN_HINTS: Record<string, string> = {
+    getProjectHealth: PROJECT_HEALTH_PLAN,
+    analyzeProjectHealth: PROJECT_HEALTH_PLAN,
+    getProjectProgress: PROJECT_INSIGHTS_PLAN,
+    getProjectActivityStats: PROJECT_INSIGHTS_PLAN,
+    getWorkspaceInsights: 'Workspace insights need a Business plan',
+}
+
+/**
+ * Project insights refuse a personal project for health, a plan without them,
+ * and a project with them turned off, none of which is a token problem.
+ * `FORBIDDEN` also covers a disabled feature and a non-member, so the plan
+ * refusal is matched on the API's explanation too.
+ */
+function explainInsightsRefusal(
+    error: TodoistRequestError,
+    methodName: string | undefined,
+): CliError | undefined {
+    const planHint = methodName ? INSIGHTS_PLAN_HINTS[methodName] : undefined
+    if (!planHint) return undefined
+    const status = error.httpStatusCode
+    const tag = getErrorTag(error)
+    const message = describeRequestError(error)
+    if (status === 400 && /only available for workspace projects/i.test(message)) {
+        return personalProjectHealthError()
+    }
+    if (
+        status === 403 &&
+        tag === 'FORBIDDEN' &&
+        /not available on your current plan/i.test(message)
+    ) {
+        return new CliError('PREMIUM_REQUIRED', message, [planHint])
+    }
+    if (status === 403 && tag === 'PROJECT_INSIGHTS_NOT_ENABLED') {
+        return new CliError(
+            'INSIGHTS_UNAVAILABLE',
+            'Project insights are turned off for this project.',
+            ["Turn them on in the project's settings in Todoist, then try again"],
+        )
+    }
+    return undefined
+}
+
+/** Longer than any real limit: a delay past it is a malformed response. */
+const MAX_RATE_LIMIT_SECONDS = 86_400
+
+/** The wait a rate-limited request was given, when the API sent a usable one. */
+function retryAfterSeconds(error: TodoistRequestError): number | undefined {
+    const data = error.responseData
+    if (typeof data !== 'object' || data === null) return undefined
+    const { error_extra: extra, retry_after: topLevel } = data as {
+        error_extra?: { retry_after?: unknown }
+        retry_after?: unknown
+    }
+    const value = extra?.retry_after ?? topLevel
+    const seconds =
+        typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')
+            ? Number(value)
+            : Number.NaN
+    return Number.isFinite(seconds) && seconds >= 0 && seconds <= MAX_RATE_LIMIT_SECONDS
+        ? Math.max(1, Math.ceil(seconds))
+        : undefined
+}
+
+/**
+ * Every Todoist REST endpoint draws on one quota per account, so once it runs
+ * out most other commands fail too until it refills, and a retry only adds
+ * another failure. The time is rounded up to the minute, so it is never
+ * before the limit lifts.
+ */
+function rateLimitHint(seconds: number | undefined): string {
+    const advice = "Don't retry before then: most td commands share this limit"
+    if (seconds === undefined) {
+        return `Todoist is rate limiting this account for a few minutes. ${advice}`
+    }
+    const lifts = new Date(Math.ceil((Date.now() + seconds * 1000) / 60_000) * 60_000)
+    const liftsDay = lifts.toISOString().slice(0, 10)
+    const onDay = liftsDay === new Date().toISOString().slice(0, 10) ? '' : ` on ${liftsDay}`
+    const clock = `${lifts.toISOString().slice(11, 16)} UTC${onDay}`
+    const wait =
+        seconds < 90
+            ? `${seconds} second${seconds === 1 ? '' : 's'}`
+            : `about ${Math.ceil(seconds / 60)} minutes`
+    return `Todoist is rate limiting this account for ${wait}, until ${clock}. ${advice}`
+}
 
 /**
  * The API's message with its reason attached. A REST error's `responseData` is
@@ -359,6 +457,8 @@ async function toCliError(error: unknown, methodName?: string): Promise<Error> {
                 [PROJECT_LIMIT_HINT],
             )
         }
+        const insightsRefusal = explainInsightsRefusal(error, methodName)
+        if (insightsRefusal) return insightsRefusal
         if (status === 403 && getErrorTag(error) === 'PREMIUM_ONLY') {
             return new CliError('PREMIUM_REQUIRED', describeRequestError(error), [PREMIUM_HINT])
         }
@@ -379,8 +479,17 @@ async function toCliError(error: unknown, methodName?: string): Promise<Error> {
         if (status === 404) {
             return new CliError('NOT_FOUND', error.message)
         }
+        if (getErrorTag(error) === 'INVALID_SEARCH_QUERY') {
+            return new CliError(
+                'INVALID_FILTER_QUERY',
+                describeRequestError(error) || error.message,
+                FILTER_QUERY_HINTS,
+            )
+        }
         if (status === 429) {
-            return new CliError('RATE_LIMITED', error.message, ['Wait a moment and retry'])
+            return new CliError('RATE_LIMITED', error.message, [
+                rateLimitHint(retryAfterSeconds(error)),
+            ])
         }
         return new CliError('API_ERROR', describeRequestError(error) || error.message)
     }

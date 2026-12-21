@@ -1,7 +1,7 @@
 import { formatUserShortName, isWorkspaceProject, type TodoistApi } from '@todoist/sdk'
 import { getCurrentUserId, type Project, type Task } from './api/core.js'
 import { CliError } from './errors.js'
-import { extractId, isIdRef } from './refs.js'
+import { extractId, isIdRef, isInboxProject } from './refs.js'
 import { toComparableName } from './text.js'
 
 export interface CollaboratorInfo {
@@ -287,7 +287,15 @@ export async function resolveAssigneeIds(
 
         collaborators ??= await fetchCollaboratorsForProject(api, project)
         if (collaborators.length === 0) {
-            throw new CliError('NOT_SHARED', 'Cannot assign tasks in non-shared projects.')
+            throw isInboxProject(project)
+                ? new CliError(
+                      'NOT_SHARED',
+                      'Tasks in the Inbox cannot have assignees: the Inbox cannot be shared.',
+                      [
+                          'Use a shared project instead: --project <shared project> for a new task, or td task move <ref> --project <shared project> for an existing one',
+                      ],
+                  )
+                : new CliError('NOT_SHARED', 'Cannot assign tasks in non-shared projects.')
         }
         const match = matchCollaboratorRef(ref, collaborators)
         if (!match) {

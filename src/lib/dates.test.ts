@@ -8,6 +8,8 @@ import {
     formatDateTime,
     formatWallClockInTimezone,
     moveInstantToDay,
+    parseDateOption,
+    parseDateTimeOption,
     parseLocalDate,
     startOfDayInTimezone,
 } from './dates.js'
@@ -22,6 +24,58 @@ describe('addDays', () => {
         ['a week on', '2026-01-29', 7, '2026-02-05'],
     ])('counts %s', (_, day, days, expected) => {
         expect(addDays(day, days)).toBe(expected)
+    })
+})
+
+describe('parseDateOption', () => {
+    it.each([
+        ['2026-12-18', false],
+        ['2026-12-18T00:00', false],
+        ['2026-12-18T00:00:00Z', false],
+        ['2026-12-18T00:00:00.000+01:00', false],
+        ['20261218T000000Z', false],
+        ['2026-12-18T23:59', true],
+        ['2026-12-18T23:59:59Z', true],
+        ['2026-12-18T23:59:59.999-05:00', true],
+        ['2026-12-18t23:59:59z', true],
+    ])('reads %s as 2026-12-18 (end of day: %s)', (value, endOfDay) => {
+        expect(parseDateOption(value, '--since')).toEqual({ date: '2026-12-18', endOfDay })
+    })
+
+    it.each([
+        '2026-12-18T15:00:00Z',
+        '2026-12-18T00:00:01Z',
+        '2025-02-29T00:00:00Z',
+        '2026-12-18T00:00:00+99',
+        '2026-12-18T00:00:00+05:60',
+        '2026-12-18T',
+        '2026/12/18',
+    ])('refuses %s', (value) => {
+        expect(() => parseDateOption(value, '--until')).toThrow(
+            expect.objectContaining({ code: 'INVALID_DATE' }),
+        )
+    })
+})
+
+describe('parseDateTimeOption', () => {
+    it.each([
+        ['2026-12-18', { date: '2026-12-18', endOfDay: false }],
+        ['2026-12-18T23:59:59Z', { date: '2026-12-18', endOfDay: true }],
+        ['2026-12-18T09:30-05', { date: '2026-12-18', endOfDay: false, time: 'T09:30:00-05:00' }],
+    ])('reads %s', (value, flag) => {
+        expect(parseDateTimeOption(value, '--since')).toEqual(flag)
+    })
+
+    it.each([
+        '2026-12-18T25:00',
+        '2026-12-18T09:60:00Z',
+        '2026-12-18T09:30+99',
+        '2026-02-30T09:00',
+        '2026-12-18 09:00',
+    ])('refuses %s', (value) => {
+        expect(() => parseDateTimeOption(value, '--since')).toThrow(
+            expect.objectContaining({ code: 'INVALID_DATE' }),
+        )
     })
 })
 

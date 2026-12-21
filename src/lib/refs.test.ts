@@ -488,6 +488,85 @@ describe('resolveTaskRef', () => {
     })
 })
 
+describe('an ID that names another kind of object', () => {
+    const ID = '6Jf8VQXxpwv56VQ7'
+    const notFound = () => vi.fn().mockRejectedValue(new TodoistRequestError('HTTP 404', 404))
+
+    function apiWhere(
+        found: 'getTask' | 'getProject' | 'getFullProject' | 'getSection' | 'getComment',
+    ) {
+        return createMockApi({
+            getTask: notFound(),
+            getProject: notFound(),
+            getFullProject: notFound(),
+            getSection: notFound(),
+            getComment: notFound(),
+            getTasksByFilter: vi.fn().mockResolvedValue({ results: [], nextCursor: null }),
+            getProjects: vi.fn().mockResolvedValue({ results: [], nextCursor: null }),
+            [found]: vi.fn().mockResolvedValue({ id: ID, project: { id: ID } }),
+        })
+    }
+
+    it.each([
+        [
+            'a project ID as a task',
+            () => resolveTaskRef(apiWhere('getProject'), ID),
+            'TASK_NOT_FOUND',
+            `${ID} is the ID of a project, not a task: td project view id:${ID}`,
+        ],
+        [
+            'a comment ID as an id: task',
+            () => resolveTaskRef(apiWhere('getComment'), `id:${ID}`),
+            'NOT_FOUND',
+            `${ID} is the ID of a comment, not a task: td comment view id:${ID}`,
+        ],
+        [
+            'a task ID as a project',
+            () => resolveProjectRef(apiWhere('getTask'), ID),
+            'PROJECT_NOT_FOUND',
+            `${ID} is the ID of a task, not a project: td task view id:${ID}`,
+        ],
+        [
+            "an unjoined workspace project's ID as a task",
+            () => resolveTaskRef(apiWhere('getFullProject'), ID),
+            'TASK_NOT_FOUND',
+            `${ID} is the ID of a project, not a task: td project view id:${ID}`,
+        ],
+        [
+            'a section ID as a task, with no view to point at',
+            () => resolveTaskRef(apiWhere('getSection'), ID),
+            'TASK_NOT_FOUND',
+            `${ID} is the ID of a section, not a task`,
+        ],
+    ])('names the kind for %s', async (_, resolve, code, hint) => {
+        const error = await resolve().catch((e: unknown) => e)
+
+        expect(error).toBeInstanceOf(CliError)
+        expect(error).toMatchObject({ code })
+        expect((error as CliError).hints).toContain(hint)
+    })
+
+    it('keeps the original error when looking for the kind fails', async () => {
+        const api = apiWhere('getComment')
+        api.getProject.mockRejectedValue(new TodoistRequestError('HTTP 429', 429))
+
+        const error = await resolveTaskRef(api, `id:${ID}`).catch((e: unknown) => e)
+
+        expect(error).toBeInstanceOf(TodoistRequestError)
+        expect(error).toMatchObject({ httpStatusCode: 404 })
+    })
+
+    it('leaves an older numeric ID alone, since numeric IDs repeat across kinds', async () => {
+        const api = apiWhere('getProject')
+
+        await expect(resolveTaskRef(api, '8485093748')).rejects.toHaveProperty(
+            'code',
+            'TASK_NOT_FOUND',
+        )
+        expect(api.getProject).not.toHaveBeenCalled()
+    })
+})
+
 describe('resolveProjectRef', () => {
     const projects = [
         { id: 'proj-1', name: 'Work' },

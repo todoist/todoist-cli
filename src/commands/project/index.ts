@@ -5,6 +5,7 @@ import { CliError } from '../../lib/errors.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
 import { parseOrderArg } from '../../lib/order.js'
 import { parseLimit } from '../../lib/pagination.js'
+import { wholeNumberParser } from '../../lib/whole-number.js'
 import { showProjectActivityStats } from './activity-stats.js'
 import { analyzeHealth } from './analyze-health.js'
 import { archiveProject } from './archive.js'
@@ -515,7 +516,17 @@ Examples:
         .command('activity-stats [ref]')
         .description('Show project activity statistics')
         .option('--json', 'Output as JSON')
-        .option('--weeks <n>', 'Number of weeks of data (1-12)')
+        .option(
+            '--weeks <n>',
+            'Number of weeks of data (1-12)',
+            wholeNumberParser({
+                code: 'INVALID_WEEKS',
+                name: 'number of weeks',
+                hint: 'Use a whole number of weeks from 1 to 12',
+                min: 1,
+                max: 12,
+            }),
+        )
         .option('--include-weekly', 'Include weekly rollup counts')
         .action((ref, options) => {
             if (!ref) {

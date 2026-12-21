@@ -15,7 +15,7 @@ import { resolveProjectRef, resolveTaskRef } from '../../lib/refs.js'
 import { commentUrl, projectCommentUrl } from '../../lib/urls.js'
 import { truncateContent } from './helpers.js'
 
-type ListOptions = PaginatedViewOptions & { lines?: string; project?: boolean }
+type ListOptions = PaginatedViewOptions & { lines?: number; project?: boolean }
 
 export async function listComments(ref: string, options: ListOptions): Promise<void> {
     const outputMode = resolveOutputMode(options)
@@ -76,7 +76,7 @@ export async function listComments(ref: string, options: ListOptions): Promise<v
         return
     }
 
-    const maxLines = options.lines ? parseInt(options.lines, 10) : 3
+    const maxLines = options.lines ?? 3
     // Date each comment by the day on the account's time zone, not the UTC day.
     const timezone = await getAccountTimezone()
 
