@@ -107,19 +107,24 @@ describe('project save-as-template', () => {
             mockApi.updateTemplate.mockResolvedValue(shared)
         })
 
-        it('saves to its workspace and shares with members by default', async () => {
-            await run(team.name, '--description', 'x', '--json')
+        it.each(['ADMIN', 'MEMBER'] as const)(
+            'saves to its workspace and shares with members by default for a workspace %s',
+            async (role) => {
+                mockApi.getWorkspace.mockResolvedValue({ ...fixtures.workspaces.acme, role })
 
-            expect(mockApi.saveProjectAsTemplate).toHaveBeenCalledWith(
-                expect.objectContaining({ projectId: team.id, forWorkspace: true }),
-            )
-            expect(mockApi.updateTemplate).toHaveBeenCalledWith('UT_abc', {
-                sharedWithWorkspaceMembers: true,
-            })
-            expect(
-                JSON.parse(consoleSpy.mock.calls[0][0] as string).sharedWithWorkspaceMembers,
-            ).toBe(true)
-        })
+                await run(team.name, '--description', 'x', '--json')
+
+                expect(mockApi.saveProjectAsTemplate).toHaveBeenCalledWith(
+                    expect.objectContaining({ projectId: team.id, forWorkspace: true }),
+                )
+                expect(mockApi.updateTemplate).toHaveBeenCalledWith('UT_abc', {
+                    sharedWithWorkspaceMembers: true,
+                })
+                expect(
+                    JSON.parse(consoleSpy.mock.calls[0][0] as string).sharedWithWorkspaceMembers,
+                ).toBe(true)
+            },
+        )
 
         it.each([
             ['an invite-only', { isInviteOnly: true }],
@@ -155,16 +160,17 @@ describe('project save-as-template', () => {
             expect(mockApi.updateTemplate).not.toHaveBeenCalled()
         })
 
-        it('still saves, unshared, when the role lookup fails', async () => {
+        it.each([
+            ['by default', []],
+            ['with --personal', ['--personal']],
+            ['in a dry run', ['--dry-run']],
+        ])("saves nothing when the user's role can't be read %s", async (_, flags) => {
             mockApi.getWorkspace.mockRejectedValue(new Error('Network error'))
 
-            await run(team.name, '--description', 'x')
-
-            expect(mockApi.saveProjectAsTemplate).toHaveBeenCalledWith(
-                expect.objectContaining({ forWorkspace: true }),
-            )
-            expect(mockApi.updateTemplate).not.toHaveBeenCalled()
-            expect(consoleSpy).toHaveBeenCalledWith('Saved template: Work')
+            await expect(run(team.name, '--description', 'x', ...flags)).rejects.toMatchObject({
+                code: 'WORKSPACE_ROLE_UNKNOWN',
+            })
+            expect(mockApi.saveProjectAsTemplate).not.toHaveBeenCalled()
         })
 
         it('shares an invite-only project with --share', async () => {
@@ -220,6 +226,7 @@ describe('project save-as-template', () => {
         it('reports the template as still shared when unsharing fails', async () => {
             mockApi.saveProjectAsTemplate.mockResolvedValue(shared)
             mockApi.updateTemplate.mockRejectedValue(new Error('Forbidden'))
+            mockApi.getTemplate.mockResolvedValue(shared)
 
             await expect(run(team.name, '--description', 'x', '--no-share')).rejects.toMatchObject({
                 code: 'PARTIAL_FAILURE',
@@ -260,6 +267,7 @@ describe('project save-as-template', () => {
 
         it('reports the template as saved when sharing fails', async () => {
             mockApi.updateTemplate.mockRejectedValue(new Error('Forbidden'))
+            mockApi.getTemplate.mockResolvedValue(savedToWorkspace)
 
             await expect(run(team.name, '--description', 'x')).rejects.toMatchObject({
                 code: 'PARTIAL_FAILURE',
@@ -268,6 +276,36 @@ describe('project save-as-template', () => {
             expect(consoleSpy).toHaveBeenCalledWith('Saved template: Work')
             expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Workspace template'))
             expect(consoleSpy).not.toHaveBeenCalledWith(expect.stringContaining('shared'))
+        })
+
+        it('reports the sharing the template has when the update fails after applying', async () => {
+            mockApi.updateTemplate.mockRejectedValue(new Error('Network error'))
+            mockApi.getTemplate.mockResolvedValue(shared)
+
+            await run(team.name, '--description', 'x', '--json')
+
+            expect(mockApi.getTemplate).toHaveBeenCalledWith('UT_abc')
+            expect(
+                JSON.parse(consoleSpy.mock.calls[0][0] as string).sharedWithWorkspaceMembers,
+            ).toBe(true)
+        })
+
+        it("reports the sharing as unconfirmed when the template can't be read back", async () => {
+            mockApi.updateTemplate.mockRejectedValue(new Error('Network error'))
+            mockApi.getTemplate.mockRejectedValue(new Error('Network error'))
+
+            await expect(run(team.name, '--description', 'x', '--json')).rejects.toMatchObject({
+                code: 'PARTIAL_FAILURE',
+                message:
+                    "The template was saved, but whether it is shared with workspace members couldn't be confirmed: Network error",
+                hints: [
+                    'Check it with: td template view UT_abc',
+                    'Set it with: td template update UT_abc --share',
+                ],
+            })
+            const output = JSON.parse(consoleSpy.mock.calls[0][0] as string)
+            expect(output.id).toBe('UT_abc')
+            expect(output).not.toHaveProperty('sharedWithWorkspaceMembers')
         })
 
         it('previews where it is saved and whether it is shared with --dry-run', async () => {

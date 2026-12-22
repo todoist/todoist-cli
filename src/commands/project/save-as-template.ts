@@ -3,6 +3,7 @@ import {
     type ColorKey,
     colors,
     isWorkspaceProject,
+    type Template,
     type TodoistApi,
     type WorkspaceProject,
 } from '@todoist/sdk'
@@ -30,25 +31,33 @@ type Sharing = { share: true } | { share: false; reason: string }
 
 type WorkspaceRole = 'ADMIN' | 'MEMBER' | 'GUEST'
 
-/** The user's role in the workspace, or undefined when it can't be read. */
+/**
+ * The user's role in the workspace, or undefined when the workspace is read but names no
+ * known role. A failed read stops the command: a guest can't save the project, and
+ * without the role a guest can't be told apart from a member.
+ */
 async function readWorkspaceRole(
     api: TodoistApi,
     workspaceId: string,
 ): Promise<WorkspaceRole | undefined> {
+    let role: string | null | undefined
     try {
-        const { role } = await api.getWorkspace(workspaceId)
-        return role === 'ADMIN' || role === 'MEMBER' || role === 'GUEST' ? role : undefined
-    } catch {
-        // The role decides only the default; failing to read it mustn't stop the save.
-        return undefined
+        ;({ role } = await api.getWorkspace(workspaceId))
+    } catch (error) {
+        throw new CliError(
+            'WORKSPACE_ROLE_UNKNOWN',
+            `Your role in the project's workspace couldn't be read, so nothing was saved: ${getErrorMessage(error)}`,
+            ['Try again.'],
+        )
     }
+    return role === 'ADMIN' || role === 'MEMBER' || role === 'GUEST' ? role : undefined
 }
 
 /**
  * Whether a template saved to the project's workspace is shared with its members.
  * Like the app, it is unless the project is restricted (sharing would show its
  * tasks to members who weren't invited). It is shared only for a workspace admin
- * or member, not when the role can't be read.
+ * or member, not when the workspace names no known role.
  */
 function decideSharing(
     project: WorkspaceProject,
@@ -61,7 +70,7 @@ function decideSharing(
         return { share: false, reason: 'the project is restricted' }
     }
     if (role === 'ADMIN' || role === 'MEMBER') return { share: true }
-    return { share: false, reason: "your role in its workspace couldn't be read" }
+    return { share: false, reason: 'your role in its workspace is unknown' }
 }
 
 export async function saveProjectAsTemplate(
@@ -141,7 +150,7 @@ export async function saveProjectAsTemplate(
     }
 
     // Share it, or unshare it if the API saved it shared against the decision.
-    let template = saved
+    let template: Template | undefined
     let updateError: unknown
     try {
         template = await api.updateTemplate(saved.id, {
@@ -149,21 +158,41 @@ export async function saveProjectAsTemplate(
         })
     } catch (error) {
         updateError = error
+        // The update may have gone through even though its response was lost: read it back.
+        template = await api.getTemplate(saved.id).catch(() => undefined)
     }
-    printSavedTemplateResult(template, options)
 
-    if (updateError !== undefined) {
-        const reason = getErrorMessage(updateError)
-        throw sharing.share
-            ? new CliError(
-                  'PARTIAL_FAILURE',
-                  `The template was saved but not shared with workspace members: ${reason}`,
-                  [`Share it with: td template update ${saved.id} --share`],
-              )
-            : new CliError(
-                  'PARTIAL_FAILURE',
-                  `The template was saved but is still shared with workspace members: ${reason}`,
-                  [`Stop sharing it with: td template update ${saved.id} --no-share`],
-              )
+    if (!template) {
+        // Leave out the sharing state rather than report one that may be wrong.
+        const { sharedWithWorkspaceMembers: _, ...unconfirmed } = saved
+        printSavedTemplateResult(unconfirmed, options)
+        throw new CliError(
+            'PARTIAL_FAILURE',
+            `The template was saved, but whether it is shared with workspace members couldn't be confirmed: ${getErrorMessage(updateError)}`,
+            [
+                `Check it with: td template view ${saved.id}`,
+                `Set it with: td template update ${saved.id} ${sharing.share ? '--share' : '--no-share'}`,
+            ],
+        )
     }
+
+    printSavedTemplateResult(template, options)
+    if (
+        updateError === undefined ||
+        sharing.share === (template.sharedWithWorkspaceMembers === true)
+    ) {
+        return
+    }
+    const reason = getErrorMessage(updateError)
+    throw sharing.share
+        ? new CliError(
+              'PARTIAL_FAILURE',
+              `The template was saved but not shared with workspace members: ${reason}`,
+              [`Share it with: td template update ${saved.id} --share`],
+          )
+        : new CliError(
+              'PARTIAL_FAILURE',
+              `The template was saved but is still shared with workspace members: ${reason}`,
+              [`Stop sharing it with: td template update ${saved.id} --no-share`],
+          )
 }
