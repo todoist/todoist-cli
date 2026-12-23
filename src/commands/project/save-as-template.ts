@@ -5,10 +5,12 @@ import {
     isWorkspaceProject,
     type Template,
     type TodoistApi,
+    WORKSPACE_ROLES,
     type WorkspaceProject,
+    type WorkspaceRole,
 } from '@todoist/sdk'
 import { getApi } from '../../lib/api/core.js'
-import { CliError } from '../../lib/errors.js'
+import { BaseCliError, CliError } from '../../lib/errors.js'
 import { resolveProjectRef } from '../../lib/refs.js'
 import { printSavedTemplateResult } from '../template/helpers.js'
 
@@ -29,48 +31,46 @@ export const TEMPLATE_COLOR_KEYS: readonly string[] = colors.map((c) => c.key)
 
 type Sharing = { share: true } | { share: false; reason: string }
 
-type WorkspaceRole = 'ADMIN' | 'MEMBER' | 'GUEST'
-
 /**
- * The user's role in the workspace, or undefined when the workspace is read but names no
- * known role. A failed read stops the command: a guest can't save the project, and
- * without the role a guest can't be told apart from a member.
+ * The user's role in the workspace. If it can't be read, or names no known role, the
+ * command stops: a guest can't save the project, and without the role a guest can't be
+ * told apart from a member. Errors the API client already classified, such as an
+ * expired token, keep their code and hints.
  */
-async function readWorkspaceRole(
-    api: TodoistApi,
-    workspaceId: string,
-): Promise<WorkspaceRole | undefined> {
+async function readWorkspaceRole(api: TodoistApi, workspaceId: string): Promise<WorkspaceRole> {
     let role: string | null | undefined
     try {
         ;({ role } = await api.getWorkspace(workspaceId))
     } catch (error) {
+        if (error instanceof BaseCliError) throw error
         throw new CliError(
             'WORKSPACE_ROLE_UNKNOWN',
             `Your role in the project's workspace couldn't be read, so nothing was saved: ${getErrorMessage(error)}`,
             ['Try again.'],
         )
     }
-    return role === 'ADMIN' || role === 'MEMBER' || role === 'GUEST' ? role : undefined
+    const known = WORKSPACE_ROLES.find((r) => r === role)
+    if (!known) {
+        throw new CliError(
+            'WORKSPACE_ROLE_UNKNOWN',
+            "Your role in the project's workspace isn't one the CLI knows, so nothing was saved",
+        )
+    }
+    return known
 }
 
 /**
  * Whether a template saved to the project's workspace is shared with its members.
  * Like the app, it is unless the project is restricted (sharing would show its
- * tasks to members who weren't invited). It is shared only for a workspace admin
- * or member, not when the workspace names no known role.
+ * tasks to members who weren't invited).
  */
-function decideSharing(
-    project: WorkspaceProject,
-    role: WorkspaceRole | undefined,
-    share?: boolean,
-): Sharing {
+function decideSharing(project: WorkspaceProject, share?: boolean): Sharing {
     if (share === true) return { share: true }
     if (share === false) return { share: false, reason: '--no-share' }
     if (project.isInviteOnly || project.access?.visibility === 'restricted') {
         return { share: false, reason: 'the project is restricted' }
     }
-    if (role === 'ADMIN' || role === 'MEMBER') return { share: true }
-    return { share: false, reason: 'your role in its workspace is unknown' }
+    return { share: true }
 }
 
 export async function saveProjectAsTemplate(
@@ -110,9 +110,9 @@ export async function saveProjectAsTemplate(
     }
 
     const toWorkspace = workspaceProject !== null && !options.personal
-    const sharing: Sharing = toWorkspace
-        ? decideSharing(workspaceProject, role, options.share)
-        : { share: false, reason: 'personal template' }
+    // Only a workspace template is shared or not; a personal one has no sharing to decide.
+    const sharing = toWorkspace ? decideSharing(workspaceProject, options.share) : undefined
+    const share = sharing?.share ?? false
 
     const name = options.name ?? project.name
     // Default to the project's color, as the app does; a template only takes the named colors.
@@ -127,7 +127,7 @@ export async function saveProjectAsTemplate(
             Description: options.description,
             Color: color,
             Saved: toWorkspace ? "to the project's workspace" : 'to your personal templates',
-            'Shared with members': toWorkspace
+            'Shared with members': sharing
                 ? sharing.share
                     ? 'yes'
                     : `no (${sharing.reason})`
@@ -144,7 +144,7 @@ export async function saveProjectAsTemplate(
         forWorkspace: toWorkspace,
     })
 
-    if (sharing.share === (saved.sharedWithWorkspaceMembers === true)) {
+    if (share === (saved.sharedWithWorkspaceMembers === true)) {
         printSavedTemplateResult(saved, options)
         return
     }
@@ -154,7 +154,7 @@ export async function saveProjectAsTemplate(
     let updateError: unknown
     try {
         template = await api.updateTemplate(saved.id, {
-            sharedWithWorkspaceMembers: sharing.share,
+            sharedWithWorkspaceMembers: share,
         })
     } catch (error) {
         updateError = error
@@ -171,20 +171,17 @@ export async function saveProjectAsTemplate(
             `The template was saved, but whether it is shared with workspace members couldn't be confirmed: ${getErrorMessage(updateError)}`,
             [
                 `Check it with: td template view ${saved.id}`,
-                `Set it with: td template update ${saved.id} ${sharing.share ? '--share' : '--no-share'}`,
+                `Set it with: td template update ${saved.id} ${share ? '--share' : '--no-share'}`,
             ],
         )
     }
 
     printSavedTemplateResult(template, options)
-    if (
-        updateError === undefined ||
-        sharing.share === (template.sharedWithWorkspaceMembers === true)
-    ) {
+    if (updateError === undefined || share === (template.sharedWithWorkspaceMembers === true)) {
         return
     }
     const reason = getErrorMessage(updateError)
-    throw sharing.share
+    throw share
         ? new CliError(
               'PARTIAL_FAILURE',
               `The template was saved but not shared with workspace members: ${reason}`,

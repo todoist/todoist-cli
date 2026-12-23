@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../lib/api/core.js', () => ({
     getApi: vi.fn(),
 }))
+import { CliError } from '../../lib/errors.js'
 import { resetGlobalArgs } from '../../lib/global-args.js'
 import { setupApiMock } from '../../test-support/api-mock.js'
 import { fixtures } from '../../test-support/fixtures.js'
@@ -107,12 +108,16 @@ describe('project save-as-template', () => {
             mockApi.updateTemplate.mockResolvedValue(shared)
         })
 
-        it.each(['ADMIN', 'MEMBER'] as const)(
-            'saves to its workspace and shares with members by default for a workspace %s',
-            async (role) => {
+        it.each([
+            ['a workspace ADMIN', 'ADMIN', []],
+            ['a workspace MEMBER', 'MEMBER', []],
+            ['--for-workspace', 'MEMBER', ['--for-workspace']],
+        ] as const)(
+            'saves to its workspace and shares with members by default for %s',
+            async (_, role, flags) => {
                 mockApi.getWorkspace.mockResolvedValue({ ...fixtures.workspaces.acme, role })
 
-                await run(team.name, '--description', 'x', '--json')
+                await run(team.name, '--description', 'x', '--json', ...flags)
 
                 expect(mockApi.saveProjectAsTemplate).toHaveBeenCalledWith(
                     expect.objectContaining({ projectId: team.id, forWorkspace: true }),
@@ -141,26 +146,6 @@ describe('project save-as-template', () => {
         })
 
         it.each([
-            {
-                label: "the user's role in the workspace is missing",
-                workspace: { ...fixtures.workspaces.acme, role: null },
-            },
-            {
-                label: "the user's role in the workspace is unknown",
-                workspace: { ...fixtures.workspaces.acme, role: 'OWNER' as unknown as 'ADMIN' },
-            },
-        ])("doesn't share when $label", async ({ workspace }) => {
-            mockApi.getWorkspace.mockResolvedValue(workspace as typeof fixtures.workspaces.acme)
-
-            await run(team.name, '--description', 'x')
-
-            expect(mockApi.saveProjectAsTemplate).toHaveBeenCalledWith(
-                expect.objectContaining({ forWorkspace: true }),
-            )
-            expect(mockApi.updateTemplate).not.toHaveBeenCalled()
-        })
-
-        it.each([
             ['by default', []],
             ['with --personal', ['--personal']],
             ['in a dry run', ['--dry-run']],
@@ -169,6 +154,33 @@ describe('project save-as-template', () => {
 
             await expect(run(team.name, '--description', 'x', ...flags)).rejects.toMatchObject({
                 code: 'WORKSPACE_ROLE_UNKNOWN',
+            })
+            expect(mockApi.saveProjectAsTemplate).not.toHaveBeenCalled()
+        })
+
+        it.each([
+            ['missing', null],
+            ['not one the CLI knows', 'OWNER'],
+        ])("saves nothing, even with --personal, when the user's role is %s", async (_, role) => {
+            mockApi.getWorkspace.mockResolvedValue({
+                ...fixtures.workspaces.acme,
+                role: role as 'ADMIN',
+            })
+
+            await expect(run(team.name, '--description', 'x', '--personal')).rejects.toMatchObject({
+                code: 'WORKSPACE_ROLE_UNKNOWN',
+            })
+            expect(mockApi.saveProjectAsTemplate).not.toHaveBeenCalled()
+        })
+
+        it('keeps the code and hints of an error the API client already classified', async () => {
+            mockApi.getWorkspace.mockRejectedValue(
+                new CliError('AUTH_ERROR', 'Your session expired', ['Run: td auth login']),
+            )
+
+            await expect(run(team.name, '--description', 'x')).rejects.toMatchObject({
+                code: 'AUTH_ERROR',
+                hints: ['Run: td auth login'],
             })
             expect(mockApi.saveProjectAsTemplate).not.toHaveBeenCalled()
         })
