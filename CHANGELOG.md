@@ -1,3 +1,9 @@
+## [8.0.4](https://github.com/todoist/todoist-cli/compare/v8.0.3...v8.0.4) (2026-12-23)
+
+### Bug Fixes
+
+* **deps:** update dependency @napi-rs/keyring to v2.1.3 ([#781](https://github.com/todoist/todoist-cli/issues/781)) ([43d7004](https://github.com/todoist/todoist-cli/commit/43d7004ef5993b92eca1239707c542d8fd67b0af))
+
 ## [8.0.3](https://github.com/todoist/todoist-cli/compare/v8.0.2...v8.0.3) (2026-12-21)
 
 ### Bug Fixes
