@@ -1,3 +1,9 @@
+## [8.1.0](https://github.com/todoist/todoist-cli/compare/v8.0.4...v8.1.0) (2026-12-23)
+
+### Features
+
+* **project:** save team project templates to the workspace and share them by default ([#762](https://github.com/todoist/todoist-cli/issues/762)) ([9e42669](https://github.com/todoist/todoist-cli/commit/9e4266913c3a45f7ac831a7c91acc15685d8fc31))
+
 ## [8.0.4](https://github.com/todoist/todoist-cli/compare/v8.0.3...v8.0.4) (2026-12-23)
 
 ### Bug Fixes
