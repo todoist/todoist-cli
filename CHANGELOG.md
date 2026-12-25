@@ -1,3 +1,9 @@
+## [8.1.1](https://github.com/todoist/todoist-cli/compare/v8.1.0...v8.1.1) (2026-12-25)
+
+### Bug Fixes
+
+* **deps:** update dependency @todoist/sdk to v25.3.0 ([#787](https://github.com/todoist/todoist-cli/issues/787)) ([5441924](https://github.com/todoist/todoist-cli/commit/5441924cf0d9ff9c74fe14da6a784dc5cde5bfe7))
+
 ## [8.1.0](https://github.com/todoist/todoist-cli/compare/v8.0.4...v8.1.0) (2026-12-23)
 
 ### Features
