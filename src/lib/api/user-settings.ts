@@ -12,6 +12,7 @@ import { getApi, pickDefined } from './core.js'
 
 export interface UserSettings {
     timezone: string
+    lang: string // the API's language code, e.g. en or pt_BR
     timeFormat: TimeFormat
     dateFormat: DateFormat
     startDay: DayOfWeek
@@ -38,6 +39,7 @@ export async function fetchUserSettings(): Promise<UserSettings> {
 
     return {
         timezone: user?.tzInfo?.timezone ?? 'UTC',
+        lang: user?.lang ?? 'en',
         timeFormat: user?.timeFormat ?? '24h',
         dateFormat: user?.dateFormat ?? 'DD/MM/YYYY',
         startDay: user?.startDay ?? 'Monday',

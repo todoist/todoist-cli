@@ -51,6 +51,7 @@ function createProgram() {
 
 const defaultSettings: UserSettings = {
     timezone: 'Europe/London',
+    lang: 'en',
     timeFormat: '24h',
     dateFormat: 'DD/MM/YYYY',
     startDay: 'Monday',
@@ -95,13 +96,56 @@ describe('settings view', () => {
         await program.parseAsync(['node', 'td', 'settings', 'view', '--json'])
 
         const output = consoleSpy.mock.calls[0][0]
-        const parsed = JSON.parse(output)
-        expect(parsed.timezone).toBe('Europe/London')
-        expect(parsed.timeFormat).toBe('24h')
-        expect(parsed.dateFormat).toBe('intl')
-        expect(parsed.startDay).toBe('monday')
-        expect(parsed.theme).toBe('blueberry')
-        expect(parsed.reminderPush).toBe(true)
+        expect(JSON.parse(output)).toEqual({
+            timezone: 'Europe/London',
+            lang: 'en',
+            timeFormat: '24h',
+            dateFormat: 'intl',
+            startDay: 'monday',
+            theme: 'blueberry',
+            autoReminder: 30,
+            nextWeek: 'monday',
+            startPage: 'today',
+            startPageName: null,
+            reminderPush: true,
+            reminderDesktop: true,
+            reminderEmail: false,
+            completedSoundDesktop: true,
+            completedSoundMobile: true,
+        })
+    })
+
+    it.each([
+        ['en', 'English (en)'],
+        ['pt_BR', 'Brazilian Portuguese (pt_BR)'],
+        ['zh_TW', 'Chinese (Taiwan) (zh_TW)'],
+        // Codes the language names don't know, or can't parse, show as they came
+        ['xx', 'xx'],
+        ['x', 'x'],
+    ])('shows language %s as "%s" right after the timezone', async (lang, shown) => {
+        const program = createProgram()
+        const consoleSpy = captureConsole()
+
+        mockFetchUserSettings.mockResolvedValue({ ...defaultSettings, lang })
+
+        await program.parseAsync(['node', 'td', 'settings', 'view'])
+
+        expect(consoleSpy).toHaveBeenCalledWith(
+            expect.stringContaining(
+                `  Timezone:       Europe/London\n  Language:       ${shown}\n  Time format:`,
+            ),
+        )
+    })
+
+    it('keeps the API language code in JSON as lang', async () => {
+        const program = createProgram()
+        const consoleSpy = captureConsole()
+
+        mockFetchUserSettings.mockResolvedValue({ ...defaultSettings, lang: 'pt_BR' })
+
+        await program.parseAsync(['node', 'td', 'settings', 'view', '--json'])
+
+        expect(JSON.parse(consoleSpy.mock.calls[0][0]).lang).toBe('pt_BR')
     })
 
     it('formats 12h time format correctly', async () => {
