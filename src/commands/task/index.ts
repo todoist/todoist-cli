@@ -3,6 +3,7 @@ import { withCaseInsensitiveChoices } from '../../lib/completion.js'
 import { CURSOR_DESCRIPTION } from '../../lib/constants.js'
 import { CliError } from '../../lib/errors.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
+import { parseOrderArg } from '../../lib/order.js'
 import { parseLimit } from '../../lib/pagination.js'
 import { PRIORITY_CHOICES } from '../../lib/task-list.js'
 import { taskListJsonSchema } from './add-many-input.js'
@@ -41,6 +42,7 @@ Examples:
         .description('List tasks')
         .option('--project <name>', 'Filter by project name or id:xxx')
         .option('--parent <ref>', 'Filter subtasks of a parent task')
+        .option('--section <ref>', 'Filter by section (name with --project, or id:xxx)')
         .option('--label <name>', 'Filter by label (comma-separated for multiple)')
         .addOption(
             withCaseInsensitiveChoices(
@@ -141,15 +143,7 @@ Examples:
         .option('--assignee <ref>', 'Assign to user (name, email, id:xxx, or "me")')
         .option('--duration <time>', 'Duration (e.g., 30m, 1h, 2h15m)')
         .option('--uncompletable', 'Mark task as non-completable (reference/header task)')
-        .option('--order <number>', 'Task position within project/parent (0 = top)', (val) => {
-            const n = Number(val)
-            if (!Number.isInteger(n) || n < 0) {
-                throw new CliError('INVALID_ORDER', `Invalid order value: "${val}"`, [
-                    'Order must be a non-negative integer (e.g., 0 for top of list)',
-                ])
-            }
-            return n
-        })
+        .option('--order <number>', 'Task position within project/parent (0 = top)', parseOrderArg)
         .option('--json', 'Output the created task as JSON')
         .option('--dry-run', 'Preview what would happen without executing')
         .action((contentArg: string | undefined, options: AddOptions & { content?: string }) => {
@@ -270,15 +264,7 @@ Example:
         .option('--duration <time>', 'Duration (e.g., 30m, 1h, 2h15m)')
         .option('--uncompletable', 'Mark task as non-completable')
         .option('--completable', 'Revert task to completable (undoes --uncompletable)')
-        .option('--order <number>', 'Task position within project/parent (0 = top)', (val) => {
-            const n = Number(val)
-            if (!Number.isInteger(n) || n < 0) {
-                throw new CliError('INVALID_ORDER', `Invalid order value: "${val}"`, [
-                    'Order must be a non-negative integer (e.g., 0 for top of list)',
-                ])
-            }
-            return n
-        })
+        .option('--order <number>', 'Task position within project/parent (0 = top)', parseOrderArg)
         .option('--json', 'Output the updated task as JSON')
         .option('--dry-run', 'Preview what would happen without executing')
         .action((ref, options) => {

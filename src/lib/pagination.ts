@@ -1,4 +1,4 @@
-import { CliError } from './errors.js'
+import { wholeNumberParser } from './whole-number.js'
 
 export interface PaginatedResult<T> {
     results: T[]
@@ -56,12 +56,9 @@ export const LIMITS = {
  * a negative one or one that is not a number would otherwise fetch nothing and
  * report an empty list.
  */
-export function parseLimit(value: string): number {
-    const n = Number(value)
-    if (!Number.isInteger(n) || n <= 0) {
-        throw new CliError('INVALID_LIMIT', `Invalid limit: "${value}"`, [
-            'Limit must be a positive integer',
-        ])
-    }
-    return n
-}
+export const parseLimit = wholeNumberParser({
+    code: 'INVALID_LIMIT',
+    name: 'limit',
+    hint: 'Limit must be a positive integer',
+    min: 1,
+})

@@ -1,6 +1,7 @@
 import { Command } from 'commander'
 import { failWithUsage } from '../../lib/missing-argument.js'
 import { parseLimit } from '../../lib/pagination.js'
+import { wholeNumberParser } from '../../lib/whole-number.js'
 import { acceptNotification } from './accept.js'
 import { listNotifications } from './list.js'
 import { markRead } from './read.js'
@@ -18,7 +19,15 @@ export function registerNotificationCommand(program: Command): void {
         .option('--unread', 'Only show unread notifications')
         .option('--read', 'Only show read notifications')
         .option('--limit <n>', 'Max notifications to show (default: 10)', parseLimit)
-        .option('--offset <n>', 'Skip first N notifications')
+        .option(
+            '--offset <n>',
+            'Skip first N notifications',
+            wholeNumberParser({
+                code: 'INVALID_OFFSET',
+                name: 'offset',
+                hint: 'Use a whole number of notifications to skip, such as 10',
+            }),
+        )
         .option('--json', 'Output as JSON')
         .option('--ndjson', 'Output as newline-delimited JSON')
         .option('--ids-only', 'Output only IDs, one per line')

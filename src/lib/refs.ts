@@ -303,7 +303,108 @@ async function resolveRef<T extends { id: string }>(
     throw new CliError(`${entityType.toUpperCase()}_NOT_FOUND`, `${entityType} "${ref}" not found.`)
 }
 
+/**
+ * A current Todoist ID: 16 letters and digits, at least one a letter. Older
+ * numeric IDs can repeat across kinds of object, so they name no kind alone.
+ */
+const CURRENT_ID_PATTERN = /^(?=\d*[A-Za-z])[A-Za-z0-9]{16}$/
+
+export type IdKind = 'task' | 'project' | 'section' | 'comment'
+
+const ID_KINDS: readonly IdKind[] = ['task', 'project', 'section', 'comment']
+
+const FETCH_BY_KIND: Record<IdKind, (api: TodoistApi, id: string) => Promise<unknown>> = {
+    task: (api, id) => api.getTask(id),
+    project: (api, id) => api.getProject(id),
+    section: (api, id) => api.getSection(id),
+    comment: (api, id) => api.getComment(id),
+}
+
+export function isCurrentId(id: string): boolean {
+    return CURRENT_ID_PATTERN.test(id)
+}
+
+/**
+ * Which of `kinds` a current ID names, looked up one kind at a time, so a task
+ * costs one request. Tasks, projects, sections and comments share one ID
+ * space, so at most one matches. A workspace project the user hasn't joined is
+ * looked for last, since that lookup downloads the whole project. Only a 404
+ * counts as a miss: any other failure is thrown.
+ */
+export async function findIdKind(
+    api: TodoistApi,
+    id: string,
+    kinds: readonly IdKind[] = ID_KINDS,
+): Promise<IdKind | undefined> {
+    for (const kind of kinds) {
+        try {
+            await FETCH_BY_KIND[kind](api, id)
+            return kind
+        } catch (error) {
+            if (!isNotFoundError(error)) throw error
+        }
+    }
+    if (kinds.includes('project') && (await getFullProjectRecord(api, id))) return 'project'
+    return undefined
+}
+
+/** The hint for a current ID that names another kind of object than `expected`, if it does. */
+async function idKindHint(
+    api: TodoistApi,
+    ref: string,
+    expected: IdKind,
+): Promise<string | undefined> {
+    const id = isIdRef(ref) ? extractId(ref) : ref
+    if (!isCurrentId(id)) return undefined
+    const kind = await findIdKind(
+        api,
+        id,
+        ID_KINDS.filter((other) => other !== expected),
+    )
+    if (!kind) return undefined
+    const view = kind === 'section' ? '' : `: td ${kind} view id:${id}`
+    return `${id} is the ID of a ${kind}, not a ${expected}${view}`
+}
+
+/**
+ * Runs `resolve`, and when it finds no `expected` for a current ID, says which
+ * other kind of object the ID names: IDs are easily passed to the wrong command.
+ */
+export async function withIdKindHint<T>(
+    api: TodoistApi,
+    ref: string,
+    expected: IdKind,
+    resolve: () => Promise<T>,
+): Promise<T> {
+    try {
+        return await resolve()
+    } catch (error) {
+        const missing =
+            isNotFoundError(error) ||
+            (error instanceof CliError && error.code === `${expected.toUpperCase()}_NOT_FOUND`)
+        if (!missing) throw error
+        // The hint is extra: if looking for it fails (a rate limit, say), report the original error.
+        const hint = await idKindHint(api, ref, expected).catch(() => undefined)
+        if (!hint) throw error
+        if (error instanceof CliError) {
+            throw new CliError(
+                error.code,
+                error.message,
+                [...(error.hints ?? []), hint],
+                error.type,
+            )
+        }
+        throw new CliError('NOT_FOUND', error instanceof Error ? error.message : String(error), [
+            hint,
+        ])
+    }
+}
+
 export async function resolveTaskRef(api: TodoistApi, ref: string): Promise<Task> {
+    return withIdKindHint(api, ref, 'task', () => findTaskRef(api, ref))
+}
+
+function findTaskRef(api: TodoistApi, ref: string): Promise<Task> {
     return resolveRef(
         ref,
         (id) => api.getTask(id),
@@ -336,6 +437,14 @@ export async function resolveProjectRef(
     ref: string,
     options: ResolveProjectOptions = {},
 ): Promise<Project> {
+    return withIdKindHint(api, ref, 'project', () => findProjectRef(api, ref, options))
+}
+
+function findProjectRef(
+    api: TodoistApi,
+    ref: string,
+    options: ResolveProjectOptions,
+): Promise<Project> {
     return resolveRef(
         ref,
         (id) =>
@@ -364,6 +473,11 @@ export async function getProjectIncludingUnjoined(api: TodoistApi, id: string): 
         if (!project) throw error
         return project
     }
+}
+
+/** Whether this is the user's Inbox. */
+export function isInboxProject(project: Project): boolean {
+    return 'inboxProject' in project && project.inboxProject === true
 }
 
 /** Whether this is a workspace project the user hasn't joined (its `role` is `null`). */
@@ -448,6 +562,34 @@ export async function resolveSectionId(
     const { results: sections } = await api.getSections({ projectId })
     const section = resolveFromList(ref, sections, (s) => s.name, 'section', 'in project')
     return section.id
+}
+
+/**
+ * The section a ref names, with its project. A name is looked up in
+ * `projectId`, which it needs; an ID is fetched, and must be in `projectId`
+ * when one is given.
+ */
+export async function resolveSectionRef(
+    api: TodoistApi,
+    ref: string,
+    projectId: string | null,
+): Promise<Pick<Section, 'id' | 'projectId'>> {
+    if (projectId && !isIdRef(ref)) {
+        return { id: await resolveSectionId(api, ref, projectId), projectId }
+    }
+    const id = isIdRef(ref) ? extractId(ref) : looksLikeRawId(ref) ? ref : undefined
+    if (!id) {
+        throw new CliError(
+            'PROJECT_REQUIRED',
+            'The --project flag is required when using --section with a name.',
+            ['Use id:xxx format to specify section by ID without a project.'],
+        )
+    }
+    const section = await api.getSection(id)
+    if (projectId && section.projectId !== projectId) {
+        throw new CliError('SECTION_NOT_FOUND', `Section id:${id} is not in that project.`)
+    }
+    return section
 }
 
 /**

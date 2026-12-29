@@ -259,6 +259,15 @@ describe('notification list', () => {
         expect(output).not.toContain('id:n3')
     })
 
+    it('rejects an --offset that is not a whole number', async () => {
+        const program = createProgram()
+
+        await expect(
+            program.parseAsync(['node', 'td', 'notification', 'list', '--offset', '2.5']),
+        ).rejects.toHaveProperty('code', 'INVALID_OFFSET')
+        expect(mockFetchNotifications).not.toHaveBeenCalled()
+    })
+
     it('respects --limit', async () => {
         const program = createProgram()
         const consoleSpy = captureConsole()

@@ -1,3 +1,75 @@
+## [8.1.2](https://github.com/todoist/todoist-cli/compare/v8.1.1...v8.1.2) (2026-12-28)
+
+### Bug Fixes
+
+* **deps:** update dependency marked to v18.4.4 ([#788](https://github.com/todoist/todoist-cli/issues/788)) ([ce35b0a](https://github.com/todoist/todoist-cli/commit/ce35b0acbdc8bc37df460c058987e5d4b7bf9114))
+
+## [8.1.1](https://github.com/todoist/todoist-cli/compare/v8.1.0...v8.1.1) (2026-12-25)
+
+### Bug Fixes
+
+* **deps:** update dependency @todoist/sdk to v25.3.0 ([#787](https://github.com/todoist/todoist-cli/issues/787)) ([5441924](https://github.com/todoist/todoist-cli/commit/5441924cf0d9ff9c74fe14da6a784dc5cde5bfe7))
+
+## [8.1.0](https://github.com/todoist/todoist-cli/compare/v8.0.4...v8.1.0) (2026-12-23)
+
+### Features
+
+* **project:** save team project templates to the workspace and share them by default ([#762](https://github.com/todoist/todoist-cli/issues/762)) ([9e42669](https://github.com/todoist/todoist-cli/commit/9e4266913c3a45f7ac831a7c91acc15685d8fc31))
+
+## [8.0.4](https://github.com/todoist/todoist-cli/compare/v8.0.3...v8.0.4) (2026-12-23)
+
+### Bug Fixes
+
+* **deps:** update dependency @napi-rs/keyring to v2.1.3 ([#781](https://github.com/todoist/todoist-cli/issues/781)) ([43d7004](https://github.com/todoist/todoist-cli/commit/43d7004ef5993b92eca1239707c542d8fd67b0af))
+
+## [8.0.3](https://github.com/todoist/todoist-cli/compare/v8.0.2...v8.0.3) (2026-12-21)
+
+### Bug Fixes
+
+* **deps:** update dependency marked to v18.4.2 ([#782](https://github.com/todoist/todoist-cli/issues/782)) ([e49bc03](https://github.com/todoist/todoist-cli/commit/e49bc036c8ca658b1d6d2430bc1ef1e728e6b07d))
+
+## [8.0.2](https://github.com/todoist/todoist-cli/compare/v8.0.1...v8.0.2) (2026-12-19)
+
+### Bug Fixes
+
+* reject a non-whole number in every number flag ([#779](https://github.com/todoist/todoist-cli/issues/779)) ([ecc0297](https://github.com/todoist/todoist-cli/commit/ecc0297472867ffa795b3b64d56a35b7852cc8f7))
+
+## [8.0.1](https://github.com/todoist/todoist-cli/compare/v8.0.0...v8.0.1) (2026-12-19)
+
+### Bug Fixes
+
+* reject a goal or auto reminder that is not a whole number ([#778](https://github.com/todoist/todoist-cli/issues/778)) ([b45967f](https://github.com/todoist/todoist-cli/commit/b45967f3f546c93d601ed082187004a0c4862683))
+
+## [8.0.0](https://github.com/todoist/todoist-cli/compare/v7.10.4...v8.0.0) (2026-12-19)
+
+### ⚠ BREAKING CHANGES
+
+* **project:** explain plan refusals from project insights (#767)
+* **task:** search comma-separated --filter lists and explain refused queries (#765)
+
+### Features
+
+* **completed:** take date-times and search the recent part of long ranges ([#773](https://github.com/todoist/todoist-cli/issues/773)) ([10fe02f](https://github.com/todoist/todoist-cli/commit/10fe02ff4320936084ac7a7f2977ee08706959ab)), closes [todoist/todoist-mcp#883](https://github.com/todoist/todoist-mcp/issues/883) [#772](https://github.com/todoist/todoist-cli/issues/772) [todoist/todoist-mcp#883](https://github.com/todoist/todoist-mcp/issues/883)
+* say which kind of object an ID names, and let td view take a bare ID ([#771](https://github.com/todoist/todoist-cli/issues/771)) ([1b608cd](https://github.com/todoist/todoist-cli/commit/1b608cdfe4d1500b5a10942a59f06969f41d0412)), closes [todoist/todoist-mcp#879](https://github.com/todoist/todoist-mcp/issues/879) [#881](https://github.com/todoist/todoist-cli/issues/881) [#884](https://github.com/todoist/todoist-cli/issues/884) [todoist/todoist-mcp#879](https://github.com/todoist/todoist-mcp/issues/879) [todoist/todoist-mcp#881](https://github.com/todoist/todoist-mcp/issues/881) [todoist/todoist-mcp#884](https://github.com/todoist/todoist-mcp/issues/884) [todoist/todoist-mcp#885](https://github.com/todoist/todoist-mcp/issues/885)
+* **task:** narrow task list filters to a project, section or parent ([#764](https://github.com/todoist/todoist-cli/issues/764)) ([a59dfcf](https://github.com/todoist/todoist-cli/commit/a59dfcf847703f02f35e72112e488f9760cdf44d)), closes [todoist/todoist-mcp#893](https://github.com/todoist/todoist-mcp/issues/893) [todoist/todoist-sdk-typescript#837](https://github.com/todoist/todoist-sdk-typescript/issues/837)
+
+### Bug Fixes
+
+* **activity:** list the activity a plan keeps when --since goes further back ([#776](https://github.com/todoist/todoist-cli/issues/776)) ([e2e2c50](https://github.com/todoist/todoist-cli/commit/e2e2c50bbbb372518d9a37420d3752c6878637f4)), closes [todoist/todoist-mcp#878](https://github.com/todoist/todoist-mcp/issues/878)
+* **completed:** search all of a day given as both --since and --until ([#775](https://github.com/todoist/todoist-cli/issues/775)) ([286a88b](https://github.com/todoist/todoist-cli/commit/286a88b9c841b45f911fd3d4ac38901a00f6830e)), closes [todoist/todoist-mcp#887](https://github.com/todoist/todoist-mcp/issues/887)
+* **project:** explain plan refusals from project insights ([#767](https://github.com/todoist/todoist-cli/issues/767)) ([3d937ed](https://github.com/todoist/todoist-cli/commit/3d937edc2204decf32424cde81ce9e7400a5d0a0)), closes [todoist/todoist-mcp#880](https://github.com/todoist/todoist-mcp/issues/880) [todoist/todoist-mcp#880](https://github.com/todoist/todoist-mcp/issues/880)
+* **project:** point personal projects at progress when health is asked ([#768](https://github.com/todoist/todoist-cli/issues/768)) ([01c8584](https://github.com/todoist/todoist-cli/commit/01c8584eff46f9412af1f706f723da41869eeb8a)), closes [#767](https://github.com/todoist/todoist-cli/issues/767) [todoist/todoist-mcp#891](https://github.com/todoist/todoist-mcp/issues/891) [#767](https://github.com/todoist/todoist-cli/issues/767) [todoist/todoist-mcp#891](https://github.com/todoist/todoist-mcp/issues/891)
+* read a date padded to the start or end of its day as that day ([#772](https://github.com/todoist/todoist-cli/issues/772)) ([2a084ee](https://github.com/todoist/todoist-cli/commit/2a084eed788636362f335853ef79aa8a338bbc7b)), closes [todoist/todoist-mcp#877](https://github.com/todoist/todoist-mcp/issues/877) [todoist/todoist-mcp#877](https://github.com/todoist/todoist-mcp/issues/877)
+* say how long a Todoist rate limit lasts ([#770](https://github.com/todoist/todoist-cli/issues/770)) ([54b7f8a](https://github.com/todoist/todoist-cli/commit/54b7f8a29441a58d872d890c2f5c92b0d02dc863)), closes [todoist/todoist-mcp#882](https://github.com/todoist/todoist-mcp/issues/882)
+* **task:** say an Inbox task can't be assigned, rather than to share it ([#777](https://github.com/todoist/todoist-cli/issues/777)) ([50cb00e](https://github.com/todoist/todoist-cli/commit/50cb00e4ce14b8053c19cc730762d821f732754e)), closes [todoist/todoist-mcp#892](https://github.com/todoist/todoist-mcp/issues/892) [todoist/todoist-mcp#892](https://github.com/todoist/todoist-mcp/issues/892)
+* **task:** search comma-separated --filter lists and explain refused queries ([#765](https://github.com/todoist/todoist-cli/issues/765)) ([1ec395e](https://github.com/todoist/todoist-cli/commit/1ec395ea9788923311e7802b04a44e0532133234)), closes [todoist/todoist-mcp#886](https://github.com/todoist/todoist-mcp/issues/886)
+
+## [7.10.4](https://github.com/todoist/todoist-cli/compare/v7.10.3...v7.10.4) (2026-12-19)
+
+### Bug Fixes
+
+* **deps:** update dependency @todoist/sdk to v25.1.1 ([#763](https://github.com/todoist/todoist-cli/issues/763)) ([7e595a9](https://github.com/todoist/todoist-cli/commit/7e595a92d17da6cd8a623c8dde37f29a26e525d2))
+
 ## [7.10.3](https://github.com/todoist/todoist-cli/compare/v7.10.2...v7.10.3) (2026-12-15)
 
 ### Bug Fixes

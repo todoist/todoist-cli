@@ -131,27 +131,97 @@ describe('completed command', () => {
         )
     })
 
-    it('rejects date ranges longer than the API maximum', async () => {
-        const program = createProgram()
+    it.each([
+        ['2024-01-01T00:00:00Z', '2024-01-08T00:00:00Z', '2024-01-08'],
+        ['2024-01-01T00:00:00Z', '2024-01-07T23:59:59Z', '2024-01-08'],
+    ])('reads --since %s --until %s as days', async (sinceFlag, untilFlag, until) => {
+        await createProgram().parseAsync([
+            'node',
+            'td',
+            'completed',
+            '--since',
+            sinceFlag,
+            '--until',
+            untilFlag,
+        ])
 
-        await expect(
-            program.parseAsync([
+        expect(mockApi.getCompletedTasksByCompletionDate).toHaveBeenCalledWith(
+            expect.objectContaining({ since: '2024-01-01', until }),
+        )
+    })
+
+    it.each([
+        ['2026-01-01', '2026-08-06', '2026-05-06', '2026-08-06'],
+        [
+            '2026-01-01T08:00:00Z',
+            '2026-08-06T09:30:00+01:00',
+            '2026-05-06T09:30:00+01:00',
+            '2026-08-06T09:30:00+01:00',
+        ],
+    ])(
+        'searches the most recent part of --since %s --until %s and says how to fetch the rest',
+        async (sinceFlag, untilFlag, since, until) => {
+            const stderr = captureConsole('error')
+
+            await createProgram().parseAsync([
                 'node',
                 'td',
                 'completed',
                 '--since',
-                '2026-01-01',
+                sinceFlag,
                 '--until',
-                '2026-08-06',
-            ]),
-        ).rejects.toMatchObject({
-            code: 'INVALID_DATE_RANGE',
-            message: 'Completed-task date ranges cannot exceed 3 months',
-            hints: [
-                'Retry the same command with --since 2026-05-05 --until 2026-08-06 for the most recent 93-day segment.',
-            ],
-        })
-        expect(mockApi.getCompletedTasksByCompletionDate).not.toHaveBeenCalled()
+                untilFlag,
+                '--json',
+            ])
+
+            expect(mockApi.getCompletedTasksByCompletionDate).toHaveBeenCalledWith(
+                expect.objectContaining({ since, until }),
+            )
+            expect(stderr).toHaveBeenCalledWith(
+                `Completed tasks can be searched at most 3 months at a time, so this covers ${since} to ${until}. For the earlier part, run again with --since ${sinceFlag} --until ${since}`,
+            )
+        },
+    )
+
+    it("orders a time with an offset against one on the account's clock", async () => {
+        vi.mocked(getAccountTimezone).mockResolvedValueOnce('Asia/Tokyo')
+
+        // 09:30 in Tokyo is 00:30 UTC, eight hours before the end.
+        await createProgram().parseAsync([
+            'node',
+            'td',
+            'completed',
+            '--since',
+            '2026-12-10T09:30',
+            '--until',
+            '2026-12-10T08:30:00Z',
+        ])
+
+        expect(mockApi.getCompletedTasksByCompletionDate).toHaveBeenCalledWith(
+            expect.objectContaining({
+                since: '2026-12-10T09:30:00',
+                until: '2026-12-10T08:30:00Z',
+            }),
+        )
+    })
+
+    it('sends a date-time as the moment it names', async () => {
+        await createProgram().parseAsync([
+            'node',
+            'td',
+            'completed',
+            '--since',
+            '2026-12-10t09:30',
+            '--until',
+            '2026-12-10T17:00:00.5+0100',
+        ])
+
+        expect(mockApi.getCompletedTasksByCompletionDate).toHaveBeenCalledWith(
+            expect.objectContaining({
+                since: '2026-12-10T09:30:00',
+                until: '2026-12-10T17:00:00.5+01:00',
+            }),
+        )
     })
 
     it('accepts a date range at the 93-day API boundary', async () => {
@@ -215,24 +285,61 @@ describe('completed command', () => {
         expect(mockApi.getCompletedTasksByCompletionDate).not.toHaveBeenCalled()
     })
 
-    it('rejects ranges where until is not later than since', async () => {
-        const program = createProgram()
-
+    it.each([
+        ['2026-08-07', '2026-08-06'],
+        ['2026-08-07T09:00', '2026-08-07T09:00'],
+        ['2026-08-07T09:00', '2026-08-07'],
+    ])('rejects --since %s --until %s, which is not later', async (since, until) => {
         await expect(
-            program.parseAsync([
+            createProgram().parseAsync([
                 'node',
                 'td',
                 'completed',
                 '--since',
-                '2026-08-07',
+                since,
                 '--until',
-                '2026-08-07',
+                until,
             ]),
         ).rejects.toMatchObject({
             code: 'INVALID_DATE_RANGE',
             message: '--until must be later than --since',
         })
         expect(mockApi.getCompletedTasksByCompletionDate).not.toHaveBeenCalled()
+    })
+
+    it('quotes the flags as given when the range is backwards', async () => {
+        await expect(
+            createProgram().parseAsync([
+                'node',
+                'td',
+                'completed',
+                '--since',
+                '2026-08-08',
+                '--until',
+                '2026-08-07T23:59:59Z',
+            ]),
+        ).rejects.toMatchObject({
+            hints: ['Received --since 2026-08-08 --until 2026-08-07T23:59:59Z'],
+        })
+    })
+
+    it.each([
+        ['2026-08-07', '2026-08-07', '2026-08-08'],
+        ['2026-08-07', '2026-08-07T09:00', '2026-08-07T09:00:00'],
+    ])('reads --since %s --until %s as ending at %s', async (since, untilFlag, until) => {
+        await createProgram().parseAsync([
+            'node',
+            'td',
+            'completed',
+            '--since',
+            since,
+            '--until',
+            untilFlag,
+        ])
+
+        expect(mockApi.getCompletedTasksByCompletionDate).toHaveBeenCalledWith(
+            expect.objectContaining({ since, until }),
+        )
     })
 
     it('shows "No completed tasks" when empty', async () => {

@@ -35,7 +35,6 @@ import { setupApiMock } from '../../test-support/api-mock.js'
 import { fixtures, makeFilter } from '../../test-support/fixtures.js'
 import { type MockApi } from '../../test-support/mock-api.js'
 import { registerFilterCommand } from './index.js'
-import { splitFilterQueries } from './view.js'
 
 const mockFetchFilters = vi.mocked(fetchFilters)
 const mockAccountTimezone = vi.mocked(getAccountTimezone)
@@ -47,24 +46,6 @@ const mockDeleteFilter = vi.mocked(deleteFilter)
 function createProgram() {
     return createTestProgram(registerFilterCommand)
 }
-
-describe('splitFilterQueries', () => {
-    it('ignores empty filter sections', () => {
-        expect(splitFilterQueries('today,,  , tomorrow')).toEqual(['today', 'tomorrow'])
-    })
-
-    it('only splits commas preceded by an even number of backslashes', () => {
-        expect(splitFilterQueries(String.raw`#Research\, Inc, today`)).toEqual([
-            String.raw`#Research\, Inc`,
-            'today',
-        ])
-        expect(splitFilterQueries(String.raw`#Research\\, Inc, today`)).toEqual([
-            String.raw`#Research\\`,
-            'Inc',
-            'today',
-        ])
-    })
-})
 
 describe('filter list', () => {
     beforeEach(() => {
@@ -995,18 +976,21 @@ describe('filter show', () => {
         ).rejects.toHaveProperty('code', 'AMBIGUOUS_FILTER')
     })
 
-    it('throws INVALID_FILTER_QUERY for invalid filter syntax', async () => {
+    it("passes on Todoist's refusal of the filter's query as it is", async () => {
         const program = createProgram()
 
         mockFetchFilters.mockResolvedValue([
             makeFilter({ id: 'filter-1', name: 'Bad', query: '(((' }),
         ])
+        // What getApi turns Todoist's INVALID_SEARCH_QUERY into.
+        const refusal = new CliError('INVALID_FILTER_QUERY', 'Invalid search query', [
+            'Join conditions with &, | and !',
+        ])
+        mockApi.getTasksByFilter.mockRejectedValue(refusal)
 
-        mockApi.getTasksByFilter.mockRejectedValue(new Error('HTTP 400: Bad Request'))
-
-        await expect(
-            program.parseAsync(['node', 'td', 'filter', 'show', 'Bad']),
-        ).rejects.toHaveProperty('code', 'INVALID_FILTER_QUERY')
+        await expect(program.parseAsync(['node', 'td', 'filter', 'show', 'Bad'])).rejects.toBe(
+            refusal,
+        )
     })
 })
 

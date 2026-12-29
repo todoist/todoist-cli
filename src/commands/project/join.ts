@@ -1,7 +1,7 @@
 import { printDryRun } from '@todoist/cli-core'
 import chalk from 'chalk'
 import { getApi } from '../../lib/api/core.js'
-import { lenientIdRef } from '../../lib/refs.js'
+import { lenientIdRef, withIdKindHint } from '../../lib/refs.js'
 
 export async function joinProjectCmd(
     ref: string,
@@ -22,7 +22,7 @@ export async function joinProjectCmd(
         printDryRun('join project', { Project: name ?? id })
         return
     }
-    const response = await api.joinProject(id)
+    const response = await withIdKindHint(api, id, 'project', () => api.joinProject(id))
     const { project } = response
     const workspace = project.workspaceId ? await api.getWorkspace(project.workspaceId) : null
 

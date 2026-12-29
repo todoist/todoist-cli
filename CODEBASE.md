@@ -213,16 +213,20 @@ New subcommand? Copy a sibling in the target group, wire it in that group's
   (parentId query plus a nesting probe per child), `buildProjectChildren()`
   (pure; groups a pre-fetched personal-project list), `resolveChildren()`
   (never throws — reports via `childrenError`), `CHILDREN_MAX`
+- **`filter-query.ts`** — `splitFilterQueries` (one query per comma-separated
+  filter list) and `asSingleFilterQuery` (the lists joined with `|`, for a
+  query that gets combined with other conditions)
 - **`project-limit.ts`** — `ensurePersonalProjectCapacity()`: call before
   any write that adds an active personal project (create, unarchive, move to
   personal). The API accepts a couple of projects past the plan limit, so it
   won't refuse these itself
 - **`refs.ts`** — `isIdRef`, `extractId`, `looksLikeRawId`, `lenientIdRef`,
   `resolveTaskRef`, `resolveProjectRef`, `resolveProjectId`,
-  `resolveSectionId`, `resolveParentTaskId`, `resolveWorkspaceRef`,
+  `resolveSectionId`, `resolveSectionRef`, `resolveParentTaskId`, `resolveWorkspaceRef`,
   `resolveFolderRef`, `resolveAppRef`, `resolveFromList`,
   `getProjectIncludingUnjoined`, `parseTodoistUrl`, `classifyTodoistUrl`,
-  `isNotFoundError`
+  `isNotFoundError`, `isCurrentId`, `findIdKind` (which kind of object an ID
+  names), `withIdKindHint` (adds that to a not-found error)
 - **`reorder.ts`** — `validateReorderPlacement()` for shared
   `--before` / `--after` / `--position` validation.
 - **`urls.ts`** — `taskUrl`, `projectUrl`, `labelUrl`, `sectionUrl`,
@@ -242,6 +246,10 @@ New subcommand? Copy a sibling in the target group, wire it in that group's
 - **`pagination.ts`** — `paginate()`, `LIMITS` (tasks: 300, projects: 50, …),
   `parseLimit()`, the Commander parser every `--limit` option uses (positive whole
   number, else `INVALID_LIMIT`). `hc search` keeps its own, capped at 25.
+- **`whole-number.ts`** — `wholeNumberParser()` builds the Commander parser for
+  any flag that takes a whole number (plain digits, optional `min`/`max`),
+  failing with the error code you give it. `parseLimit` and `parseOrderArg`
+  are built on it.
 - **`completion.ts`** — `parseCompLine`, `getCompletions`,
   `withCaseInsensitiveChoices`, `withUnvalidatedChoices` (Commander tree-walker)
 - **`command-schema.ts` / `mutation-json.ts`** — machine-readable help tree and
@@ -268,8 +276,8 @@ New subcommand? Copy a sibling in the target group, wire it in that group's
 - **`logger.ts`** — verbose levels 0–4, `initializeLogger`
 - **`dates.ts` / `duration.ts`** — date filters, `"2h30m"` parsing/formatting;
   `parseLocalDate` (strict ISO, bare = local time) and `parseDurationMs` (`30m`/`2h`/`1d`)
-  for the `status set` expiry flags; `parseDateOption` checks `YYYY-MM-DD` `--since`/`--until`
-  values. Days are the account's (see AGENTS.md): `formatDateInTimezone(new Date(), timezone)`
+  for the `status set` expiry flags; `parseDateOption` reads a `--since`/`--until` value
+  as a day, from `YYYY-MM-DD` or a timestamp at the start or end of the day. Days are the account's (see AGENTS.md): `formatDateInTimezone(new Date(), timezone)`
   is the account's today, `dueDateDay` the day a `due.date` falls on, `startOfDayInTimezone`
   the instant an account day begins (for `--since`/`--until` style ranges), `addDays` calendar
   arithmetic, `formatDateHeader` the Overdue/Today/Tomorrow heading, `formatDateTime` a

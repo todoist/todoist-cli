@@ -1,6 +1,7 @@
 import { Command } from 'commander'
 import { failWithUsage } from '../../lib/missing-argument.js'
 import { parseLimit } from '../../lib/pagination.js'
+import { wholeNumberParser } from '../../lib/whole-number.js'
 import { addComment } from './add.js'
 import { browseComment } from './browse.js'
 import { deleteComment } from './delete.js'
@@ -32,7 +33,15 @@ Examples:
         .option('--ndjson', 'Output as newline-delimited JSON')
         .option('--ids-only', 'Output only IDs, one per line')
         .option('--full', 'Include all fields in JSON output')
-        .option('--lines <n>', 'Number of content lines to show (default: 3)')
+        .option(
+            '--lines <n>',
+            'Number of content lines to show (default: 3)',
+            wholeNumberParser({
+                code: 'INVALID_LINES',
+                name: 'number of lines',
+                hint: 'Use a whole number of lines, such as 3',
+            }),
+        )
         .option('--raw', 'Disable markdown rendering')
         .action((ref, options) => {
             if (!ref) {

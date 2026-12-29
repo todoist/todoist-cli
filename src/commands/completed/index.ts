@@ -13,6 +13,7 @@ export function registerCompletedCommand(program: Command): void {
 Examples:
   td completed list
   td completed list --since 2024-01-01 --until 2024-01-31
+  td completed list --since 2026-12-10T09:00 --until 2026-12-10T17:30
   td completed list --search "meeting notes"`,
         )
 
@@ -20,8 +21,14 @@ Examples:
         .command('list', { isDefault: true })
         .description('List completed tasks, or search by query')
         .option('--search <query>', 'Search completed tasks by query')
-        .option('--since <date>', 'Start date (YYYY-MM-DD), default: today; max range: 3 months')
-        .option('--until <date>', 'End date (YYYY-MM-DD), default: tomorrow; max range: 3 months')
+        .option(
+            '--since <date>',
+            'First day (YYYY-MM-DD) or moment (ISO 8601) to include, default: today',
+        )
+        .option(
+            '--until <date>',
+            'Day or moment to stop before, default: tomorrow. A range over 3 months searches its last 92 days',
+        )
         .option('--project <name>', 'Filter by project')
         .option('--limit <n>', 'Limit number of results (default: 300)', parseLimit)
         .option('--cursor <cursor>', CURSOR_DESCRIPTION)

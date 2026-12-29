@@ -1,12 +1,12 @@
 import { printDryRun } from '@todoist/cli-core'
 import { getApi } from '../../lib/api/core.js'
 import { isQuiet } from '../../lib/global-args.js'
-import { lenientIdRef } from '../../lib/refs.js'
+import { lenientIdRef, withIdKindHint } from '../../lib/refs.js'
 
 export async function uncompleteTask(ref: string, options: { dryRun?: boolean }): Promise<void> {
     const id = lenientIdRef(ref, 'task')
     const api = await getApi()
-    const task = await api.getTask(id)
+    const task = await withIdKindHint(api, id, 'task', () => api.getTask(id))
 
     if (!task.checked) {
         console.log('Task is not completed.')

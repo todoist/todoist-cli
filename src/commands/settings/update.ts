@@ -1,6 +1,5 @@
 import { printDryRun } from '@todoist/cli-core'
 import { updateUserSettings } from '../../lib/api/user-settings.js'
-import { CliError } from '../../lib/errors.js'
 import { parseBoolean, parseDateFormat, parseDay, parseTheme, parseTimeFormat } from './helpers.js'
 
 interface UpdateOptions {
@@ -9,7 +8,7 @@ interface UpdateOptions {
     dateFormat?: string
     startDay?: string
     theme?: string
-    autoReminder?: string
+    autoReminder?: number
     nextWeek?: string
     startPage?: string
     reminderPush?: string
@@ -39,11 +38,7 @@ export async function updateSettings(options: UpdateOptions): Promise<void> {
         args.theme = parseTheme(options.theme)
     }
     if (options.autoReminder !== undefined) {
-        const minutes = parseInt(options.autoReminder, 10)
-        if (Number.isNaN(minutes) || minutes < 0) {
-            throw new CliError('INVALID_AUTO_REMINDER', 'Auto reminder must be >= 0 minutes.')
-        }
-        args.autoReminder = minutes
+        args.autoReminder = options.autoReminder
     }
     if (options.nextWeek !== undefined) {
         args.nextWeek = parseDay(options.nextWeek)

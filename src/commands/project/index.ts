@@ -5,6 +5,7 @@ import { CliError } from '../../lib/errors.js'
 import { failWithUsage } from '../../lib/missing-argument.js'
 import { parseOrderArg } from '../../lib/order.js'
 import { parseLimit } from '../../lib/pagination.js'
+import { wholeNumberParser } from '../../lib/whole-number.js'
 import { showProjectActivityStats } from './activity-stats.js'
 import { analyzeHealth } from './analyze-health.js'
 import { archiveProject } from './archive.js'
@@ -277,18 +278,27 @@ Examples:
         )
         .option(
             '--for-workspace',
-            "Save to the project's workspace instead of your personal templates; keeps assignees",
+            "Save to the project's workspace, keeping assignees (the default for a workspace project)",
         )
+        .option('--personal', 'Save to your personal templates instead of the workspace')
+        .option('--share', 'Share a workspace template with its members (the default)')
+        .option('--no-share', "Don't share a workspace template with its members")
         .option('--json', 'Output the saved template as JSON')
         .option('--dry-run', 'Preview what would happen without executing')
         .addHelpText(
             'after',
             `
+A workspace project's template is saved to its workspace and shared with its
+members, unless the project is restricted. A guest of the workspace can't save
+its projects as templates, and nothing is saved if your role in it can't be read.
+A personal project's template is saved to your personal templates.
+
 Each run saves a new template. Delete one with td template delete <id>.
 
 Examples:
   td project save-as-template "Onboarding" --description "Steps for a new hire"
-  td project save-as-template "Launch plan" --name "Launch" --description "Our launch steps" --for-workspace`,
+  td project save-as-template "Launch plan" --name "Launch" --description "Our launch steps" --no-share
+  td project save-as-template "Launch plan" --description "My launch steps" --personal`,
         )
         .action((ref: string | undefined, options: SaveAsTemplateOptions) => {
             if (ref && options.project) {
@@ -506,7 +516,17 @@ Examples:
         .command('activity-stats [ref]')
         .description('Show project activity statistics')
         .option('--json', 'Output as JSON')
-        .option('--weeks <n>', 'Number of weeks of data (1-12)')
+        .option(
+            '--weeks <n>',
+            'Number of weeks of data (1-12)',
+            wholeNumberParser({
+                code: 'INVALID_WEEKS',
+                name: 'number of weeks',
+                hint: 'Use a whole number of weeks from 1 to 12',
+                min: 1,
+                max: 12,
+            }),
+        )
         .option('--include-weekly', 'Include weekly rollup counts')
         .action((ref, options) => {
             if (!ref) {

@@ -2,6 +2,7 @@ import { isWorkspaceProject, SORTED_BY_OPTIONS, sortTasks as sortTasksBySdk } fr
 import type { SortedBy, TaskSortContext, ViewOptions } from '@todoist/sdk'
 import type { Project, Task } from './api/core.js'
 import { CliError } from './errors.js'
+import { isInboxProject } from './refs.js'
 
 /**
  * The CLI side of task ordering.
@@ -239,10 +240,6 @@ function orderPersonalProjects(projects: Project[]): Project[] {
     const inbox = projects.filter(isInboxProject)
     const rest = orderProjectTree(projects.filter((project) => !isInboxProject(project)))
     return [...inbox, ...rest]
-}
-
-function isInboxProject(project: Project): boolean {
-    return 'inboxProject' in project && project.inboxProject === true
 }
 
 /**

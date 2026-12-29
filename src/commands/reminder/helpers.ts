@@ -10,6 +10,7 @@ import type { ReminderDue } from '../../lib/api/reminders.js'
 import { dueDateWallClock, isFixedInstant } from '../../lib/dates.js'
 import { formatDuration } from '../../lib/duration.js'
 import { CliError } from '../../lib/errors.js'
+import { wholeNumberParser } from '../../lib/whole-number.js'
 
 export type ReminderTypeFilter = 'time' | 'location'
 
@@ -129,12 +130,9 @@ export function parseLong(value: string): string {
     return value
 }
 
-export function parseRadius(value: string): number {
-    const n = Number(value)
-    if (!Number.isFinite(n) || !Number.isInteger(n) || n <= 0) {
-        throw new CliError('INVALID_RADIUS', `Invalid radius: "${value}"`, [
-            'Radius must be a positive integer (meters)',
-        ])
-    }
-    return n
-}
+export const parseRadius = wholeNumberParser({
+    code: 'INVALID_RADIUS',
+    name: 'radius',
+    hint: 'Radius must be a positive integer (meters)',
+    min: 1,
+})

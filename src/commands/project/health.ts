@@ -3,10 +3,12 @@ import { getAccountTimezone, getApi } from '../../lib/api/core.js'
 import { formatDateTime } from '../../lib/dates.js'
 import { formatHealthStatus } from '../../lib/output.js'
 import { resolveProjectRef } from '../../lib/refs.js'
+import { assertHealthProject } from './helpers.js'
 
 export async function showProjectHealth(ref: string, options: { json?: boolean }): Promise<void> {
     const api = await getApi()
     const project = await resolveProjectRef(api, ref, { includeUnjoined: true })
+    assertHealthProject(project, [`For its progress, run: td project progress id:${project.id}`])
     const health = await api.getProjectHealth(project.id)
 
     if (options.json) {
