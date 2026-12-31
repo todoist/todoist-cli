@@ -1,3 +1,9 @@
+## [8.2.0](https://github.com/todoist/todoist-cli/compare/v8.1.2...v8.2.0) (2026-12-31)
+
+### Features
+
+* **settings:** show the user's language ([#761](https://github.com/todoist/todoist-cli/issues/761)) ([2b55dc9](https://github.com/todoist/todoist-cli/commit/2b55dc96ced2260b903ae38060b70e505a91a793))
+
 ## [8.1.2](https://github.com/todoist/todoist-cli/compare/v8.1.1...v8.1.2) (2026-12-28)
 
 ### Bug Fixes
