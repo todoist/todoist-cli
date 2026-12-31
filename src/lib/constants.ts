@@ -1,4 +1,4 @@
-export const CURSOR_DESCRIPTION = 'Pagingation cursor from previous response to fetch next page'
+export const CURSOR_DESCRIPTION = 'Pagination cursor from previous response to fetch next page'
 
 /**
  * The CLI icon, shown on the local auth result pages. The OAuth consent screen
