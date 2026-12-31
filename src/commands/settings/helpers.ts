@@ -113,6 +113,17 @@ function formatDateFormat(format: DateFormat): string {
     return format
 }
 
+/** `pt_BR` → `Brazilian Portuguese (pt_BR)`; a code with no known name shows as it came. */
+function formatLanguage(lang: string): string {
+    try {
+        const names = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' })
+        const name = names.of(lang.replace('_', '-'))
+        return name ? `${name} (${lang})` : lang
+    } catch {
+        return lang
+    }
+}
+
 function formatAutoReminder(minutes: number): string {
     if (minutes === 0) return 'none'
     if (minutes < 60) return `${minutes} min`
@@ -131,6 +142,7 @@ export function formatSettingsView(settings: UserSettings, startPageName: string
 
     lines.push(chalk.bold('General'))
     lines.push(`  Timezone:       ${settings.timezone}`)
+    lines.push(`  Language:       ${formatLanguage(settings.lang)}`)
     lines.push(`  Time format:    ${formatTimeFormat(settings.timeFormat)}`)
     lines.push(`  Date format:    ${formatDateFormat(settings.dateFormat)}`)
     lines.push(`  Week starts:    ${formatDay(settings.startDay)}`)
@@ -158,6 +170,7 @@ export function formatSettingsForJson(
 ): Record<string, unknown> {
     return {
         timezone: settings.timezone,
+        lang: settings.lang,
         timeFormat: settings.timeFormat,
         dateFormat: settings.dateFormat === 'DD/MM/YYYY' ? 'intl' : 'us',
         startDay: settings.startDay.toLowerCase(),
